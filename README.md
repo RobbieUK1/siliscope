@@ -3,12 +3,13 @@
 ## ⬇️ Install version 0.4.0
 
 ```bash
-git clone <this repository> siliscope && cd siliscope
+sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
+git clone https://github.com/RobbieUK1/siliscope && cd siliscope
 bin/build && cmake --install build --prefix ~/.local
 bin/install-widget   # optional: the Omarchy bar widget
 ```
 
-A live monitor for Apple Silicon machines running Linux, following the Omarchy theme and language.
+A live monitor for Apple Silicon machines running Linux, following the Omarchy theme and language (English and Danish so far). Siliscope installs into `~/.local`; open it from the app launcher.
 
 ![Siliscope](screenshot.png)
 
