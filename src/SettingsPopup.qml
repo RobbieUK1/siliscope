@@ -4,22 +4,12 @@ import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // The warnings and the bar widget. Every change takes effect at once.
-Popup {
+FitPopup {
     id: popup
     objectName: "settings"
     property bool rightToLeft: false
 
-    modal: true
-    focus: true
-    padding: 20
-    enter: Transition {}
-    exit: Transition {}
     onAboutToShow: desktop.readBarFigure()
-    background: Rectangle {
-        color: theme.background
-        border.color: theme.colors.selection
-        radius: theme.radius
-    }
 
     component Limit: RowLayout {
         id: limit
@@ -46,7 +36,7 @@ Popup {
     }
 
     ColumnLayout {
-        width: popup.availableWidth
+        Layout.fillWidth: true
         spacing: 8
         LayoutMirroring.enabled: popup.rightToLeft
         LayoutMirroring.childrenInherit: true

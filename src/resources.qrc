@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="Board.qml">Board.qml</file>
+        <file alias="FitPopup.qml">FitPopup.qml</file>
         <file alias="SettingsPopup.qml">SettingsPopup.qml</file>
         <file alias="Specs.qml">Specs.qml</file>
         <file alias="ProcessPopup.qml">ProcessPopup.qml</file>

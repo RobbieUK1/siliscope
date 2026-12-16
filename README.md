@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.4.0
+## ⬇️ Install version 0.4.1
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
@@ -40,6 +40,8 @@ Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse whe
 - **Bar widget:** shows CPU load, memory in use or system watts; choose which in Siliscope's settings (`,`) or the Omarchy bar settings. Click it to open Siliscope.
 
 ## Keys
+
+The bar along the bottom has buttons for pause, graph range, export, settings and this list. While you are typing in the process search, plain keys go to the search; `Esc` or a click elsewhere gives them back.
 
 | Key | Action |
 | --- | --- |

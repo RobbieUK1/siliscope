@@ -866,6 +866,32 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());
 
+        // A click elsewhere gives the keys back after the search was clicked.
+        auto *board2 = item(window->contentItem(), "board");
+        QMetaObject::invokeMethod(window->findChild<QObject *>("page") ? window->findChild<QObject *>("page") : board2, "forceActiveFocus");
+        QTest::keyClick(window, '/');
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(window->width() / 2, 8));
+        QVERIFY2(!search->hasActiveFocus(), "the search kept the keyboard");
+        QTest::keyClick(window, ',');
+        QTRY_VERIFY(settings->property("opened").toBool());
+        // In a short window the popup stays inside it.
+        window->resize(1200, 420);
+        auto *panel = settings->property("background").value<QQuickItem *>();
+        QTRY_VERIFY(panel->mapRectToScene(panel->boundingRect()).bottom() <= window->height());
+        QVERIFY(panel->mapRectToScene(panel->boundingRect()).top() >= 0);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        window->resize(1280, 900);
+
+        // And there is a way in with the mouse alone.
+        auto *gear = item(window->contentItem(), "openSettings");
+        QVERIFY(gear);
+        QTest::mouseClick(window, Qt::LeftButton, {}, gear->mapToScene(QPointF(gear->width() / 2, gear->height() / 2)).toPoint());
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!settings->property("visible").toBool());
+
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());

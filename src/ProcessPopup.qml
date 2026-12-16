@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 // Everything about one process, with the ways to end it. Ending asks first,
 // and dismissing the question leaves the process alone.
-Popup {
+FitPopup {
     id: popup
     objectName: "processPopup"
 
@@ -81,24 +81,13 @@ Popup {
     Shortcut { enabled: popup.opened; sequence: "K"; onActivated: popup.ask("kill") }
     Shortcut { enabled: popup.opened && popup.asking !== ""; sequence: "Return"; onActivated: popup.confirm() }
 
-    modal: true
-    focus: true
-    padding: 20
-    enter: Transition {}
-    exit: Transition {}
-    background: Rectangle {
-        color: theme.background
-        border.color: theme.colors.selection
-        radius: theme.radius
-    }
-
     component Action: Button {
         Material.roundedScale: theme.radius
         focusPolicy: Qt.NoFocus
     }
 
     ColumnLayout {
-        width: popup.availableWidth
+        Layout.fillWidth: true
         spacing: 6
         LayoutMirroring.enabled: popup.format.rightToLeft
         LayoutMirroring.childrenInherit: true

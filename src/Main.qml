@@ -183,6 +183,9 @@ ApplicationWindow {
         ]
     }
 
+    // Coming back to the window should find the keys working.
+    onActiveChanged: if (!active) search.focus = false
+
     Shortcut { enabled: !win.typing; sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { enabled: !win.typing; sequence: "Q"; onActivated: Qt.quit() }
     Shortcut { enabled: !win.typing; sequence: "Space"; onActivated: backend.togglePause() }
@@ -206,6 +209,7 @@ ApplicationWindow {
             search.forceActiveFocus()
         }
     }
+    Shortcut { sequence: "Ctrl+,"; onActivated: settings.open() }
     Shortcut { sequence: "Ctrl++"; onActivated: prefs.zoomIn() }
     Shortcut { sequence: "Ctrl+="; onActivated: prefs.zoomIn() }
     Shortcut { sequence: "Ctrl+-"; onActivated: prefs.zoomOut() }
@@ -223,9 +227,22 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
+        // Above everything only to see each press; it takes none of them.
+        Item {
+            anchors.fill: parent
+            z: 10
+            PointHandler {
+                onActiveChanged: {
+                    if (active && search.activeFocus
+                            && !search.contains(search.mapFromItem(parent, point.position)))
+                        search.focus = false
+                }
+            }
+        }
+
         Flickable {
             id: page
-            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: status.top }
+            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top }
             contentHeight: content.implicitHeight + 24
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -617,58 +634,71 @@ ApplicationWindow {
                 }
             }
 
-        Label {
-            id: status
-            objectName: "status"
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            padding: 8
-            leftPadding: 12
-            rightPadding: 12
-            elide: Text.ElideRight
-            opacity: 0.7
-            textFormat: Text.PlainText
-            text: win.notice ? win.notice : (backend.paused ? qsTr("Paused")
-                                  : qsTr("Every %1 s").arg(win.number(backend.interval / 1000, backend.interval < 1000 ? 1 : 0)))
-                + "  ·  " + qsTr("Graphs: %1").arg(win.rangeName) + "  ·  " + qsTr("H range  ·  E export  ·  , settings  ·  ? shortcuts")
+        RowLayout {
+            id: footer
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 8 }
+            spacing: 4
+
+            component FootButton: Button {
+                flat: true
+                focusPolicy: Qt.NoFocus
+                Material.roundedScale: theme.radius
+                implicitHeight: 40
+            }
+
+            Label {
+                id: status
+                objectName: "status"
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                opacity: 0.7
+                textFormat: Text.PlainText
+                text: win.notice ? win.notice
+                    : win.typing ? qsTr("Typing in the search. Press Esc to use the shortcuts again.")
+                    : (backend.paused ? qsTr("Paused")
+                                      : qsTr("Every %1 s").arg(win.number(backend.interval / 1000, backend.interval < 1000 ? 1 : 0)))
+                      + "  ·  " + qsTr("Drag a title to move a panel")
+            }
+            FootButton {
+                text: backend.paused ? qsTr("Resume") : qsTr("Pause")
+                onClicked: backend.togglePause()
+            }
+            FootButton {
+                text: win.rangeName
+                onClicked: backend.nextRange()
+            }
+            FootButton {
+                text: qsTr("Export")
+                onClicked: win.exportHistory()
+            }
+            FootButton {
+                objectName: "openSettings"
+                text: qsTr("Settings")
+                onClicked: settings.open()
+            }
+            FootButton {
+                text: qsTr("Shortcuts")
+                onClicked: help.open()
+            }
         }
     }
 
     SettingsPopup {
         id: settings
         rightToLeft: win.rightToLeft
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(460, win.width / scale - 24)
-        height: Math.min(implicitHeight, win.height / scale - 24)
-        scale: Math.min(prefs.zoom, win.width / 484, win.height / (implicitHeight + 24))
+        onOpened: search.focus = false
     }
 
     ProcessPopup {
         id: processPopup
         format: win
-        anchors.centerIn: Overlay.overlay
-        // Zoomed with the rest, and scrolled if the window can't hold it.
-        width: Math.min(460, win.width / scale - 24)
-        height: Math.min(implicitHeight, win.height / scale - 24)
-        scale: Math.min(prefs.zoom, win.width / 484, win.height / (implicitHeight + 24))
+        onAboutToShow: search.focus = false
     }
 
-    Popup {
+    FitPopup {
         id: help
         objectName: "help"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        padding: 24
-        // Zoomed with the rest, but never past the edges of the window.
-        readonly property real fit: Math.min(prefs.zoom, win.width / (implicitWidth + 16), win.height / (implicitHeight + 16))
-        enter: Transition {}
-        exit: Transition {}
-        scale: fit
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.colors.selection
-            radius: theme.radius
-        }
+        onOpened: search.focus = false
 
         ColumnLayout {
             spacing: 8
