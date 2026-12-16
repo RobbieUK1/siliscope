@@ -91,6 +91,63 @@ ApplicationWindow {
     Shortcut { enabled: !processPopup.opened; sequence: "J"; onActivated: win.select(1) }
     Shortcut { enabled: !processPopup.opened; sequence: "K"; onActivated: win.select(-1) }
     Shortcut { enabled: !processPopup.opened; sequence: "Return"; onActivated: win.inspect(win.selectedPid) }
+    readonly property var hardware: backend.hardware
+
+    // "8 × Firestorm", one part for each kind of core.
+    function perKind(text) {
+        return (hardware.cpu.kinds || []).map(text).filter(part => !!part).join("  ·  ")
+    }
+    function kindName(kind) {
+        return kind.name || (kind.efficiency ? qsTr("Efficiency cores") : qsTr("Performance cores"))
+    }
+    function cpuSpecs() {
+        const cpu = hardware.cpu
+        return [
+            [qsTr("Chip"), hardware.chip.name],
+            [qsTr("Machine"), (hardware.chip.machine || "").replace("Apple ", "")],
+            [qsTr("Architecture"), cpu.architecture],
+            [qsTr("Cores"), cpu.cores ? number(cpu.cores) : ""],
+            [qsTr("Core types"), perKind(k => number(k.count) + " × " + kindName(k))],
+            [qsTr("Top clock"), perKind(k => k.maxMhz ? qsTr("%1 MHz").arg(number(k.maxMhz)) : "")],
+            [qsTr("L1 instruction cache"), perKind(k => k.l1i ? bytes(k.l1i) : "")],
+            [qsTr("L1 data cache"), perKind(k => k.l1d ? bytes(k.l1d) : "")],
+            [qsTr("L2 cache"), perKind(k => k.l2 ? number(k.l2Count) + " × " + bytes(k.l2) : "")]
+        ]
+    }
+    function memorySpecs() {
+        const spec = hardware.memory
+        return [
+            [qsTr("Type (Apple's figure)"), spec.type],
+            [qsTr("Bandwidth (Apple's figure)"), spec.bandwidth ? qsTr("%1 GB/s").arg(number(spec.bandwidth)) : ""],
+            [qsTr("Shared by"), qsTr("CPU, GPU and Neural Engine")],
+            [qsTr("Page size"), spec.pageSize ? bytes(spec.pageSize) : ""]
+        ]
+    }
+    function gpuSpecs() {
+        const spec = hardware.gpu
+        return [
+            [qsTr("Graphics processor"), hardware.chip.name],
+            [qsTr("Architecture"), spec.architecture],
+            [qsTr("Cores"), spec.cores ? number(spec.cores) : ""],
+            [qsTr("Core clusters"), spec.clusters ? number(spec.clusters) : ""],
+            [qsTr("Top clock"), spec.maxMhz ? qsTr("%1 MHz").arg(number(spec.maxMhz)) : ""],
+            [qsTr("Driver"), spec.driver]
+        ]
+    }
+    function driveSpecs() {
+        const spec = hardware.disk
+        return [
+            [qsTr("Drive"), spec.model],
+            [qsTr("Whole drive"), spec.size ? bytes(spec.size) : ""],
+            [qsTr("Connection"), spec.connection],
+            [qsTr("Firmware"), spec.firmware],
+            [qsTr("Block size"), spec.block ? bytes(spec.block) : ""],
+            [qsTr("Partitions"), spec.partitions ? number(spec.partitions) : ""],
+            [qsTr("File system"), spec.filesystem],
+            [qsTr("Encrypted"), spec.encrypted === undefined ? "" : spec.encrypted ? qsTr("Yes") : qsTr("No")]
+        ]
+    }
+
     Shortcut { sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Space"; onActivated: backend.togglePause() }
@@ -203,6 +260,7 @@ ApplicationWindow {
                             name: qsTr("Load average")
                             value: (win.cpu.loadAverage || []).map(v => win.number(v, 2)).join("  ")
                         }
+                        Specs { objectName: "cpuSpecs"; rows: win.cpuSpecs() }
                     }
 
                     Card {
@@ -232,6 +290,7 @@ ApplicationWindow {
                             name: qsTr("Memory pressure (10 s)")
                             value: win.memory.pressure < 0 ? "—" : win.number(win.memory.pressure, 1) + "%"
                         }
+                        Specs { rows: win.memorySpecs() }
                     }
 
                     Card {
@@ -260,6 +319,7 @@ ApplicationWindow {
                         Stat { name: qsTr("Most the GPU may hold"); value: win.bytes(win.gpu.limit) }
                         Stat { name: qsTr("Most one app may hold"); value: win.bytes(win.gpu.clientLimit) }
                         Stat { name: qsTr("Allocations refused"); value: win.number(win.gpu.refused) }
+                        Specs { rows: win.gpuSpecs() }
                     }
 
                     Card {
@@ -419,8 +479,7 @@ ApplicationWindow {
                         Stat { name: qsTr("Available"); value: win.bytes(win.disk.volumeFree) }
                         Stat { name: qsTr("Read since start-up"); value: win.bytes(win.disk.readTotal) }
                         Stat { name: qsTr("Written since start-up"); value: win.bytes(win.disk.writtenTotal) }
-                        Stat { name: qsTr("Drive"); value: win.disk.model || "—" }
-                        Stat { name: qsTr("Whole drive"); value: win.bytes(win.disk.size) }
+                        Specs { rows: win.driveSpecs() }
                     }
                 }
             }

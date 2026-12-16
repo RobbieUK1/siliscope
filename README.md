@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.2.0
+## ⬇️ Install version 0.3.0
 
 ```bash
 git clone <this repository> siliscope && cd siliscope
@@ -23,6 +23,8 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 | Heat and Neural Engine | Temperatures, fans, Neural Engine busy time and jobs |
 | Processes | CPU, RAM, GPU time and GPU memory. Click one for its details, and to stop or kill it |
 | SSD | Read and write speed, operations, busy time, temperature, space on the Linux volume. Wear and health need administrator rights and are not shown |
+
+The CPU, memory, GPU and SSD panels also list their hardware: core types and caches, GPU cores, drive model and file system. Memory type and bandwidth are Apple's published figures for the chip, as the machine does not report them.
 
 ## Arranging it
 

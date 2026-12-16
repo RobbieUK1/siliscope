@@ -20,6 +20,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey NOTIFY processesChanged)
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
     Q_PROPERTY(int interval READ interval NOTIFY intervalChanged)
+    Q_PROPERTY(QVariantMap hardware READ hardware CONSTANT)
 
 public:
     static constexpr int HistoryLength = 120;
@@ -34,6 +35,7 @@ public:
     void setSortKey(const QString &key);
     bool paused() const { return m_paused; }
     int interval() const { return m_interval; }
+    QVariantMap hardware() const { return m_hardware; }
 
     void start();
     void apply(const QVariantMap &snapshot);
@@ -63,7 +65,7 @@ private:
     QObject m_worker;
     QTimer m_timer;
     QElapsedTimer m_clock;
-    QVariantMap m_data, m_history;
+    QVariantMap m_data, m_history, m_hardware;
     QVariantList m_allProcesses;
     QString m_sortKey = "cpu";
     bool m_paused = false;

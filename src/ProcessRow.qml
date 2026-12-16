@@ -61,6 +61,6 @@ Item {
         Cell { id: second }
         Cell { id: third }
         Cell { id: fourth }
-        Cell { id: fifth; Layout.preferredWidth: 120 }
+        Cell { id: fifth; Layout.preferredWidth: 136 }
     }
 }

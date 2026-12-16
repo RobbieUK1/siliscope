@@ -16,6 +16,7 @@
 #include <csignal>
 
 #include "backend.h"
+#include "hardware.h"
 #include "prefs.h"
 #include "process.h"
 #include "sampler.h"
@@ -371,6 +372,26 @@ private slots:
         QVERIFY(Process::details("/", pid).isEmpty());
     }
 
+    void hardwareIsReadFromTheMachine() {
+        QTemporaryDir dir;
+        machine(dir.path(), 0);
+        put(dir.path(), "proc/device-tree/compatible", QByteArray("apple,j316c\0apple,t6001\0apple,arm-platform\0", 43));
+        put(dir.path(), "sys/devices/system/cpu/cpu0/cache/index0/level", "2\n");
+        put(dir.path(), "sys/devices/system/cpu/cpu0/cache/index0/size", "4096K\n");
+        put(dir.path(), "sys/devices/system/cpu/cpu0/cache/index0/shared_cpu_list", "0\n");
+        const QVariantMap hardware = readHardware(dir.path());
+        QCOMPARE(hardware["chip"].toMap()["name"].toString(), QString("Apple M1 Max"));
+        QCOMPARE(hardware["memory"].toMap()["bandwidth"].toInt(), 400);
+        const QVariantMap cpu = hardware["cpu"].toMap();
+        QCOMPARE(cpu["cores"].toInt(), 2);
+        const QVariantList kinds = cpu["kinds"].toList();
+        QVERIFY(!kinds[0].toMap()["efficiency"].toBool());
+        QCOMPARE(kinds[1].toMap()["l2"].toDouble(), 4096 * 1024.0);
+        QCOMPARE(hardware["disk"].toMap()["size"].toDouble(), 2000000 * 512.0);
+        // A made-up machine has no GPU to ask.
+        QVERIFY(!hardware["gpu"].toMap().contains("cores"));
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -682,7 +703,8 @@ private slots:
         QCOMPARE(child.state(), QProcess::Running);
         QTest::keyClick(window, Qt::Key_S);
         QTest::keyClick(window, Qt::Key_Return);
-        QVERIFY(child.waitForFinished());
+        // It may already have gone, which waitForFinished() reports as false.
+        QTRY_COMPARE(child.state(), QProcess::NotRunning);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!popup->property("visible").toBool());
         engine.rootContext()->setContextProperty("backend", &backend);

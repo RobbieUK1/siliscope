@@ -1,10 +1,12 @@
 #include "backend.h"
+#include "hardware.h"
 #include "process.h"
 
 #include <algorithm>
 
 Backend::Backend(const QString &root, QObject *parent)
     : QObject(parent), m_root(root), m_sampler(std::make_unique<Sampler>(root)) {
+    m_hardware = readHardware(root);
     m_worker.moveToThread(&m_thread);
     m_timer.setInterval(m_interval);
     connect(&m_timer, &QTimer::timeout, this, &Backend::request);
