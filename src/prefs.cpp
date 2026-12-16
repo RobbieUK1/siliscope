@@ -22,7 +22,7 @@ Prefs::Prefs(const QString &path, QObject *parent)
 }
 
 QStringList Prefs::panels() {
-    return {"cpu", "memory", "gpu", "power", "swap", "heat", "processes", "ssd"};
+    return {"cpu", "memory", "gpu", "power", "swap", "heat", "processes", "ssd", "network"};
 }
 
 void Prefs::move(const QString &panel, int to) {
@@ -44,6 +44,12 @@ void Prefs::setOrder(const QStringList &order) {
     m_order = order;
     m_settings.setValue("order", m_order);
     emit orderChanged();
+}
+
+void Prefs::store(const char *key, int number) {
+    m_settings.setValue(key, number);
+    m_settings.sync();
+    emit settingsChanged();
 }
 
 void Prefs::setPercent(int percent) {

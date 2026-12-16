@@ -27,6 +27,7 @@ ApplicationWindow {
     readonly property var power: backend.data.power || ({})
     readonly property var neural: backend.data.neural || ({})
     readonly property var disk: backend.data.disk || ({})
+    readonly property var network: backend.data.network || ({})
 
     readonly property color cpuColor: theme.accent
     readonly property color gpuColor: theme.colors.magenta || "#c678dd"
@@ -43,6 +44,29 @@ ApplicationWindow {
     function percent(value) { return value === undefined ? "—" : number(value) + "%" }
     function watts(value) { return value === undefined ? "—" : number(value, value < 10 ? 2 : 1) + " W" }
     function degrees(value) { return value === undefined || value < 0 ? "—" : number(value) + " °C" }
+    // The middle sensor, and the hottest one when it differs.
+    function temperatures(typical, peak) {
+        if (typical === undefined || typical < 0)
+            return "—"
+        return Math.round(peak) > Math.round(typical)
+            ? qsTr("%1, peak %2").arg(degrees(typical)).arg(degrees(peak)) : degrees(typical)
+    }
+    readonly property string rangeName: backend.range === 120 ? qsTr("2 minutes")
+        : backend.range === 900 ? qsTr("15 minutes") : qsTr("1 hour")
+
+    // Plain keys are letters while the search is being typed in.
+    readonly property bool typing: search.activeFocus
+    property string notice: ""
+    Timer {
+        id: noticeTimer
+        interval: 8000
+        onTriggered: win.notice = ""
+    }
+    function exportHistory() {
+        const path = backend.exportHistory()
+        notice = path ? qsTr("Saved %1").arg(path) : qsTr("The history could not be saved.")
+        noticeTimer.restart()
+    }
     function bytes(value) {
         if (value === undefined)
             return "—"
@@ -81,6 +105,14 @@ ApplicationWindow {
         page.scroll(card.y < page.contentY || card.y + card.height > page.contentY + page.height
                     ? card.y - page.contentY : 0)
     }
+    function pick(process) {
+        if (process.count > 1) {
+            backend.grouped = false
+            search.text = process.name
+        } else {
+            inspect(process.pid)
+        }
+    }
     function inspect(pid) {
         if (!pid)
             return
@@ -88,9 +120,12 @@ ApplicationWindow {
         processPopup.show(pid)
     }
 
-    Shortcut { enabled: !processPopup.opened; sequence: "J"; onActivated: win.select(1) }
-    Shortcut { enabled: !processPopup.opened; sequence: "K"; onActivated: win.select(-1) }
-    Shortcut { enabled: !processPopup.opened; sequence: "Return"; onActivated: win.inspect(win.selectedPid) }
+    Shortcut { enabled: !processPopup.opened && !win.typing; sequence: "J"; onActivated: win.select(1) }
+    Shortcut { enabled: !processPopup.opened && !win.typing; sequence: "K"; onActivated: win.select(-1) }
+    Shortcut { enabled: !processPopup.opened && !win.typing; sequence: "Return"; onActivated: {
+            const row = backend.processes.find(p => p.pid === win.selectedPid)
+            row ? win.pick(row) : win.inspect(win.selectedPid)
+        } }
     readonly property var hardware: backend.hardware
 
     // "8 × Firestorm", one part for each kind of core.
@@ -148,22 +183,36 @@ ApplicationWindow {
         ]
     }
 
-    Shortcut { sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; onActivated: backend.togglePause() }
-    Shortcut { sequence: "+"; onActivated: backend.faster() }
-    Shortcut { sequence: "-"; onActivated: backend.slower() }
-    Shortcut { sequence: "C"; onActivated: backend.sortKey = "cpu" }
-    Shortcut { sequence: "M"; onActivated: backend.sortKey = "memory" }
-    Shortcut { sequence: "G"; onActivated: backend.sortKey = "gpu" }
-    Shortcut { sequence: "V"; onActivated: backend.sortKey = "gpuMemory" }
+    Shortcut { enabled: !win.typing; sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
+    Shortcut { enabled: !win.typing; sequence: "Q"; onActivated: Qt.quit() }
+    Shortcut { enabled: !win.typing; sequence: "Space"; onActivated: backend.togglePause() }
+    Shortcut { enabled: !win.typing; sequence: "+"; onActivated: backend.faster() }
+    Shortcut { enabled: !win.typing; sequence: "-"; onActivated: backend.slower() }
+    Shortcut { enabled: !win.typing; sequence: "C"; onActivated: backend.sortKey = "cpu" }
+    Shortcut { enabled: !win.typing; sequence: "M"; onActivated: backend.sortKey = "memory" }
+    Shortcut { enabled: !win.typing; sequence: "G"; onActivated: backend.sortKey = "gpu" }
+    Shortcut { enabled: !win.typing; sequence: "V"; onActivated: backend.sortKey = "gpuMemory" }
+    Shortcut { enabled: !win.typing; sequence: "H"; onActivated: backend.nextRange() }
+    Shortcut { enabled: !win.typing; sequence: "E"; onActivated: win.exportHistory() }
+    Shortcut { enabled: !win.typing; sequence: ","; onActivated: settings.opened ? settings.close() : settings.open() }
+    Shortcut { enabled: !win.typing; sequence: "A"; onActivated: backend.grouped = !backend.grouped }
+    Shortcut { enabled: !win.typing; sequence: "N"; onActivated: backend.showMore() }
+    Shortcut {
+        enabled: !win.typing && !processPopup.opened
+        sequence: "/"
+        onActivated: {
+            const card = content.panel("processes")
+            page.scroll(card.y - page.contentY)
+            search.forceActiveFocus()
+        }
+    }
     Shortcut { sequence: "Ctrl++"; onActivated: prefs.zoomIn() }
     Shortcut { sequence: "Ctrl+="; onActivated: prefs.zoomIn() }
     Shortcut { sequence: "Ctrl+-"; onActivated: prefs.zoomOut() }
     Shortcut { sequence: "Ctrl+0"; onActivated: prefs.resetZoom() }
-    Shortcut { sequence: "R"; onActivated: prefs.resetOrder() }
-    Shortcut { sequence: "Down"; onActivated: page.scroll(80) }
-    Shortcut { sequence: "Up"; onActivated: page.scroll(-80) }
+    Shortcut { enabled: !win.typing; sequence: "R"; onActivated: prefs.resetOrder() }
+    Shortcut { enabled: !win.typing; sequence: "Down"; onActivated: page.scroll(80) }
+    Shortcut { enabled: !win.typing; sequence: "Up"; onActivated: page.scroll(-80) }
 
     Item {
         objectName: "zoomed"
@@ -231,7 +280,7 @@ ApplicationWindow {
 
                                 Stat {
                                     name: win.clusterName(cluster)
-                                    value: qsTr("%1 MHz").arg(win.number(cluster.mhz)) + "  ·  " + win.degrees(cluster.temperature)
+                                    value: qsTr("%1 MHz").arg(win.number(cluster.mhz)) + "  ·  " + win.temperatures(cluster.temperature, cluster.peakTemperature)
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -255,6 +304,13 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            opacity: 0.55
+                            font.pixelSize: 12
+                            text: qsTr("Clocks are the speed asked for, not a measurement.")
                         }
                         Stat {
                             name: qsTr("Load average")
@@ -309,7 +365,7 @@ ApplicationWindow {
                         Stat { name: qsTr("Requested clock"); value: qsTr("%1 MHz").arg(win.number(win.gpu.mhz)) }
                         Stat { name: qsTr("Performance state"); value: win.number(win.gpu.pstate) }
                         Stat { name: qsTr("Power"); value: win.watts(win.gpu.watts) }
-                        Stat { name: qsTr("Temperature"); value: win.degrees(win.gpu.temperature) }
+                        Stat { name: qsTr("Temperature"); value: win.temperatures(win.gpu.temperature, win.gpu.peakTemperature) }
                         Stat { name: qsTr("Memory held"); value: win.bytes(win.gpu.memory) }
                         Meter {
                             Layout.fillWidth: true
@@ -389,7 +445,7 @@ ApplicationWindow {
                         title: qsTr("Heat and Neural Engine")
                         headline: {
                             const chip = (backend.data.temperatures || []).find(t => t.id === "soc")
-                            return chip ? win.degrees(chip.value) : "—"
+                            return chip ? win.degrees(chip.peak) : "—"
                         }
 
                         Repeater {
@@ -398,7 +454,7 @@ ApplicationWindow {
                                 required property int index
                                 readonly property var sensor: backend.data.temperatures[index] || ({})
                                 name: win.sensorName(sensor.id)
-                                value: win.degrees(sensor.value)
+                                value: win.temperatures(sensor.value, sensor.peak)
                             }
                         }
                         Repeater {
@@ -426,12 +482,39 @@ ApplicationWindow {
                         half: true
                         title: qsTr("Busiest processes")
 
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            TextField {
+                                id: search
+                                objectName: "search"
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 80
+                                placeholderText: qsTr("Search by name")
+                                onTextChanged: backend.filter = text
+                                Keys.onEscapePressed: {
+                                    text = ""
+                                    focus = false
+                                }
+                                Keys.onReturnPressed: {
+                                    focus = false
+                                    win.select(0)
+                                }
+                            }
+                            CheckBox {
+                                text: qsTr("Group")
+                                focusPolicy: Qt.NoFocus
+                                checked: backend.grouped
+                                onClicked: backend.grouped = checked
+                            }
+                        }
+
                         ProcessRow {
                             heading: true
                             name: qsTr("Process")
                             cpu: qsTr("CPU")
                             memory: qsTr("RAM")
-                            gpu: qsTr("GPU")
+                            gpu: qsTr("GPU ≈")
                             gpuMemory: qsTr("GPU memory")
                         }
                         Repeater {
@@ -441,14 +524,64 @@ ApplicationWindow {
                                 readonly property var process: backend.processes[index] || ({})
                                 objectName: "process" + index
                             selected: process.pid === win.selectedPid
-                            onPicked: win.inspect(process.pid)
-                                name: process.name || ""
+                            onPicked: win.pick(process)
+                                name: process.count > 1 ? (process.name || "") + "  × " + win.number(process.count) : process.name || ""
                                 cpu: win.percent(process.cpu)
                                 memory: win.bytes(process.memory)
                                 gpu: process.gpuMemory > 0 ? win.percent(process.gpu) : "—"
                                 gpuMemory: process.gpuMemory > 0 ? win.bytes(process.gpuMemory) : "—"
                             }
                         }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                opacity: 0.55
+                                font.pixelSize: 12
+                                text: (backend.grouped ? qsTr("Grouped RAM counts shared memory once per process.") + " " : "")
+                                    + qsTr("GPU use per process is approximate and tends to read low.")
+                            }
+                            Button {
+                                objectName: "more"
+                                visible: backend.matching > 10
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                text: backend.shown < backend.matching && backend.shown < 100 ? qsTr("Show more") : qsTr("Show fewer")
+                                onClicked: backend.showMore()
+                            }
+                        }
+                    }
+
+                    Card {
+                        key: "network"
+                        title: qsTr("Network")
+                        headline: win.network.present ? "↓ " + qsTr("%1/s").arg(win.bytes(win.network.down)) : "—"
+                        headlineName: "download"
+
+                        Graph {
+                            values: backend.history.netDown || []
+                            second: backend.history.netUp || []
+                            secondLine: win.gpuColor
+                            maximum: 0
+                        }
+                        Stat { swatch: win.cpuColor; name: qsTr("Download"); value: qsTr("%1/s").arg(win.bytes(win.network.down)) }
+                        Stat { swatch: win.gpuColor; name: qsTr("Upload"); value: qsTr("%1/s").arg(win.bytes(win.network.up)) }
+                        Stat { name: qsTr("Connected through"); value: win.network.interfaces || "—" }
+                        Stat { visible: !!win.network.ssid; name: qsTr("Wi-Fi network"); value: win.network.ssid || "" }
+                        Stat {
+                            visible: win.network.signal !== undefined
+                            name: qsTr("Signal")
+                            value: qsTr("%1 dBm").arg(win.number(win.network.signal))
+                        }
+                        Stat {
+                            visible: !!win.network.linkRate
+                            name: qsTr("Link speed")
+                            value: qsTr("%1 Mbit/s").arg(win.number(win.network.linkRate))
+                        }
+                        Stat { name: qsTr("Received since start-up"); value: win.bytes(win.network.received) }
+                        Stat { name: qsTr("Sent since start-up"); value: win.bytes(win.network.sent) }
                     }
 
                     Card {
@@ -493,10 +626,20 @@ ApplicationWindow {
             rightPadding: 12
             elide: Text.ElideRight
             opacity: 0.7
-            text: (backend.paused ? qsTr("Paused")
+            textFormat: Text.PlainText
+            text: win.notice ? win.notice : (backend.paused ? qsTr("Paused")
                                   : qsTr("Every %1 s").arg(win.number(backend.interval / 1000, backend.interval < 1000 ? 1 : 0)))
-                + "  ·  " + qsTr("Drag a title to move a panel  ·  Space pause  ·  ? shortcuts")
+                + "  ·  " + qsTr("Graphs: %1").arg(win.rangeName) + "  ·  " + qsTr("H range  ·  E export  ·  , settings  ·  ? shortcuts")
         }
+    }
+
+    SettingsPopup {
+        id: settings
+        rightToLeft: win.rightToLeft
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(460, win.width / scale - 24)
+        height: Math.min(implicitHeight, win.height / scale - 24)
+        scale: Math.min(prefs.zoom, win.width / 484, win.height / (implicitHeight + 24))
     }
 
     ProcessPopup {
@@ -549,6 +692,12 @@ ApplicationWindow {
                     { keys: "Enter", action: qsTr("Show the picked process") },
                     { keys: "S", action: qsTr("Stop the shown process") },
                     { keys: "K", action: qsTr("Kill the shown process") },
+                    { keys: "/", action: qsTr("Search the processes") },
+                    { keys: "A", action: qsTr("Group processes by name") },
+                    { keys: "N", action: qsTr("Show more processes") },
+                    { keys: "H", action: qsTr("Change the graphs' time range") },
+                    { keys: "E", action: qsTr("Export the history to Downloads") },
+                    { keys: ",", action: qsTr("Settings") },
                     { keys: "↑  ↓", action: qsTr("Scroll") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }

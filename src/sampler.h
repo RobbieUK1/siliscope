@@ -29,6 +29,7 @@ private:
     QVariantMap power() const;
     QVariantMap neural(double seconds);
     QVariantMap disk(double seconds);
+    QVariantMap network(double seconds);
     QVariantList processes(double seconds);
 
     QString m_root;
@@ -43,4 +44,8 @@ private:
     quint64 m_diskRead = 0, m_diskWritten = 0, m_diskRequests = 0, m_diskBusy = 0;
     bool m_haveDisk = false;
     double m_sinceProcesses = 0;
+    // Bytes received and sent, by interface.
+    QHash<QString, QPair<quint64, quint64>> m_network;
+    QVariantMap m_link;
+    double m_sinceLink = 0;
 };

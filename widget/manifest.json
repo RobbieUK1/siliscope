@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "robbie.siliscope",
+  "name": "Siliscope",
+  "version": "0.4.0",
+  "author": "robbie",
+  "license": "MIT",
+  "description": "CPU load, memory in use or system watts in the bar; click to open Siliscope",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Siliscope",
+    "description": "One live figure from this Apple Silicon machine",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "show": "cpu" },
+    "schema": [
+      { "key": "show", "type": "enum", "label": "Figure to show", "options": ["cpu", "memory", "power"], "defaultValue": "cpu" }
+    ]
+  }
+}

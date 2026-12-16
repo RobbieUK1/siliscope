@@ -37,24 +37,36 @@ Rectangle {
             if (top <= 0)
                 top = Math.max(1, ...graph.values, ...(graph.second || [])) * 1.15
             const step = width / (graph.length - 1)
+            // A null is a stretch nothing was sampled in, and breaks the line.
             const draw = (values, color, fill) => {
                 if (!values || values.length < 2)
                     return
                 const start = width - (values.length - 1) * step
                 const y = v => height - 1 - Math.min(v / top, 1) * (height - 2)
-                ctx.beginPath()
-                ctx.moveTo(start, y(values[0]))
-                for (let i = 1; i < values.length; ++i)
-                    ctx.lineTo(start + i * step, y(values[i]))
-                ctx.strokeStyle = color
-                ctx.lineWidth = 1.5
-                ctx.stroke()
-                if (fill) {
-                    ctx.lineTo(width, height)
-                    ctx.lineTo(start, height)
-                    ctx.closePath()
-                    ctx.fillStyle = Qt.alpha(color, 0.18)
-                    ctx.fill()
+                let from = 0
+                while (from < values.length) {
+                    while (from < values.length && values[from] === null)
+                        ++from
+                    let to = from
+                    while (to < values.length && values[to] !== null)
+                        ++to
+                    if (to - from > 1) {
+                        ctx.beginPath()
+                        ctx.moveTo(start + from * step, y(values[from]))
+                        for (let i = from + 1; i < to; ++i)
+                            ctx.lineTo(start + i * step, y(values[i]))
+                        ctx.strokeStyle = color
+                        ctx.lineWidth = 1.5
+                        ctx.stroke()
+                        if (fill) {
+                            ctx.lineTo(start + (to - 1) * step, height)
+                            ctx.lineTo(start + from * step, height)
+                            ctx.closePath()
+                            ctx.fillStyle = Qt.alpha(color, 0.18)
+                            ctx.fill()
+                        }
+                    }
+                    from = to
                 }
             }
             draw(graph.values, graph.line, true)

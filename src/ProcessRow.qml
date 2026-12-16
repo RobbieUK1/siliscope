@@ -51,6 +51,7 @@ Item {
 
         Label {
             id: first
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.minimumWidth: 80
             // Written out so that right-to-left mirroring flips it.

@@ -10,6 +10,11 @@ class Prefs : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList order READ order NOTIFY orderChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY zoomChanged)
+    Q_PROPERTY(bool warnings READ warnings WRITE setWarnings NOTIFY settingsChanged)
+    Q_PROPERTY(bool background READ background WRITE setBackground NOTIFY settingsChanged)
+    Q_PROPERTY(int pressureLimit READ pressureLimit WRITE setPressureLimit NOTIFY settingsChanged)
+    Q_PROPERTY(int temperatureLimit READ temperatureLimit WRITE setTemperatureLimit NOTIFY settingsChanged)
+    Q_PROPERTY(int diskLimit READ diskLimit WRITE setDiskLimit NOTIFY settingsChanged)
 
 public:
     // Tests pass a file of their own; the default is ~/.config/siliscope.
@@ -20,6 +25,20 @@ public:
     QStringList order() const { return m_order; }
     double zoom() const { return m_percent / 100.0; }
 
+    bool warnings() const { return value("warnings", 1) != 0; }
+    bool background() const { return value("background", 0) != 0; }
+    // Memory pressure in percent, chip temperature in °C, free disk in GiB.
+    int pressureLimit() const { return value("pressureLimit", 10); }
+    int temperatureLimit() const { return value("temperatureLimit", 95); }
+    int diskLimit() const { return value("diskLimit", 10); }
+    void setWarnings(bool on) { store("warnings", on); }
+    void setBackground(bool on) { store("background", on); }
+    void setPressureLimit(int limit) { store("pressureLimit", limit); }
+    void setTemperatureLimit(int limit) { store("temperatureLimit", limit); }
+    void setDiskLimit(int limit) { store("diskLimit", limit); }
+    // Takes in what another copy of Siliscope has saved.
+    void sync() { m_settings.sync(); }
+
     Q_INVOKABLE void move(const QString &panel, int to);
     Q_INVOKABLE void resetOrder();
     Q_INVOKABLE void zoomIn() { setPercent(m_percent + 10); }
@@ -29,8 +48,11 @@ public:
 signals:
     void orderChanged();
     void zoomChanged();
+    void settingsChanged();
 
 private:
+    int value(const char *key, int fallback) const { return m_settings.value(key, fallback).toInt(); }
+    void store(const char *key, int number);
     void setPercent(int percent);
     void setOrder(const QStringList &order);
 

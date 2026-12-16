@@ -1,0 +1,88 @@
+import QtQuick
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+// One figure, chosen in the settings. Only its file is read.
+BarWidget {
+  id: root
+  moduleName: "robbie.siliscope"
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  readonly property string show: ["cpu", "memory", "power"].indexOf(String(setting("show", "cpu"))) >= 0
+    ? String(setting("show", "cpu")) : "cpu"
+  property real value: -1
+  property real lastBusy: -1
+  property real lastTotal: 0
+  // The sensor's file, whose number changes between boots.
+  property string powerFile: ""
+
+  onShowChanged: {
+    value = -1
+    lastBusy = -1
+    refresh()
+  }
+
+  function refresh() {
+    if (show === "cpu") stat.reload()
+    else if (show === "memory") meminfo.reload()
+    else if (powerFile !== "") power.reload()
+    else if (!finder.running) finder.running = true
+  }
+
+  function readStat(text) {
+    var parts = text.split("\n")[0].trim().split(/\s+/).slice(1, 9).map(Number)
+    if (parts.length < 8) return
+    var total = parts.reduce(function(a, b) { return a + b }, 0)
+    var busy = total - parts[3] - parts[4]
+    if (lastBusy >= 0 && total > lastTotal) value = Math.max(0, 100 * (busy - lastBusy) / (total - lastTotal))
+    lastBusy = busy
+    lastTotal = total
+  }
+
+  function readMemory(text) {
+    var total = /MemTotal:\s+(\d+)/.exec(text)
+    var available = /MemAvailable:\s+(\d+)/.exec(text)
+    if (total && available) value = 100 * (1 - Number(available[1]) / Number(total[1]))
+  }
+
+  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  FileView { id: stat; path: "/proc/stat"; onLoaded: root.readStat(text()) }
+  FileView { id: meminfo; path: "/proc/meminfo"; onLoaded: root.readMemory(text()) }
+  FileView { id: power; path: root.powerFile; onLoaded: root.value = Number(text()) / 1e6 }
+
+  Process {
+    id: finder
+    command: ["sh", "-c", "for l in /sys/class/hwmon/hwmon*/power*_label; do [ \"$(cat \"$l\")\" = 'Total System Power' ] && echo \"${l%_label}_input\" && break; done"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        root.powerFile = text.trim()
+        if (root.powerFile !== "") power.reload()
+      }
+    }
+  }
+
+  Timer {
+    interval: 3000
+    running: true
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: root.refresh()
+  }
+
+  readonly property string number: value < 0 ? "—" : Commons.I18n.formatNumber(value, show === "power" && value < 10 ? 1 : 0)
+  readonly property string figure: show === "power" ? number + " W" : number + "%"
+  readonly property string icon: show === "cpu" ? "󰻠" : show === "memory" ? "󰍛" : "󱐋"
+
+  WidgetButton {
+    id: button
+    anchors.fill: parent
+    bar: root.bar
+    text: root.vertical ? root.icon : root.icon + " " + root.figure
+    tooltipText: strings.t(root.show).arg(root.figure)
+    onPressed: function() { root.bar.run("omarchy-launch-or-focus siliscope \"$HOME/.local/bin/siliscope\"") }
+  }
+}

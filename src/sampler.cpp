@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QSet>
 #include <QStorageInfo>
 
@@ -39,6 +40,18 @@ double percent(double part, double whole) {
 // A counter that went backwards (a driver reload, a reused pid) counts as idle.
 quint64 since(quint64 now, quint64 before) {
     return now > before ? now - before : 0;
+}
+
+// The middle sensor of a group: the hottest alone reads high.
+double typical(const QHash<QString, double> &temperatures, const QString &prefix) {
+    QList<double> values;
+    for (auto it = temperatures.begin(); it != temperatures.end(); ++it)
+        if (it.key().startsWith(prefix))
+            values << it.value();
+    if (values.isEmpty())
+        return -1;
+    std::sort(values.begin(), values.end());
+    return (values[(values.size() - 1) / 2] + values[values.size() / 2]) / 2;
 }
 
 double hottest(const QHash<QString, double> &temperatures, const QString &prefix) {
@@ -93,13 +106,15 @@ QVariantMap Sampler::sample(double seconds, bool withProcesses) {
     snapshot["cpu"] = cpu(temperatures);
     const QVariantMap graphics = gpu();
     QVariantMap withTemperature = graphics;
-    withTemperature["temperature"] = hottest(temperatures, "GPU ");
+    withTemperature["temperature"] = typical(temperatures, "GPU ");
+    withTemperature["peakTemperature"] = hottest(temperatures, "GPU ");
     snapshot["gpu"] = withTemperature;
     snapshot["memory"] = memory(graphics);
     snapshot["swap"] = swap(seconds);
     snapshot["power"] = power();
     snapshot["neural"] = neural(seconds);
     snapshot["disk"] = disk(seconds);
+    snapshot["network"] = network(seconds);
 
     QVariantList sensors;
     const QList<QPair<QString, QString>> wanted = {
@@ -108,7 +123,7 @@ QVariantMap Sampler::sample(double seconds, bool withProcesses) {
     for (const auto &[id, prefix] : wanted) {
         const double value = hottest(temperatures, prefix);
         if (value >= 0)
-            sensors << QVariantMap{{"id", id}, {"value", value}};
+            sensors << QVariantMap{{"id", id}, {"value", typical(temperatures, prefix)}, {"peak", value}};
     }
     snapshot["temperatures"] = sensors;
     snapshot["fans"] = fans;
@@ -170,7 +185,7 @@ QVariantMap Sampler::cpu(const QHash<QString, double> &temperatures) {
         const bool small = capacity > 0 && capacity < 1024;
         const int index = small ? efficiency++ : performance++;
         // The SMC names them E-cluster, P0-cluster, P1-cluster.
-        double temperature = hottest(temperatures, small ? QString("E-cluster") : QString("P%1-cluster").arg(index));
+        const QString sensor = small ? QString("E-cluster") : QString("P%1-cluster").arg(index);
         clusters << QVariantMap{
             {"efficiency", small},
             {"index", index},
@@ -178,7 +193,8 @@ QVariantMap Sampler::cpu(const QHash<QString, double> &temperatures) {
             {"load", cores.isEmpty() ? 0 : sum / cores.size()},
             {"mhz", read(folder + "scaling_cur_freq").trimmed().toDouble() / 1000},
             {"maxMhz", read(folder + "cpuinfo_max_freq").trimmed().toDouble() / 1000},
-            {"temperature", temperature}};
+            {"temperature", typical(temperatures, sensor)},
+            {"peakTemperature", hottest(temperatures, sensor)}};
     }
 
     const QList<QByteArray> averages = read("proc/loadavg").simplified().split(' ');
@@ -397,6 +413,72 @@ QVariantMap Sampler::disk(double seconds) {
     const qsizetype at = pressure.indexOf("avg10=");
     if (at >= 0)
         result["pressure"] = pressure.mid(at + 6).split(' ').value(0).toDouble();
+    return result;
+}
+
+// Only real adapters count: bridges and container links would count the same
+// bytes twice.
+QVariantMap Sampler::network(double seconds) {
+    const QString base = "sys/class/net/";
+    double down = 0, up = 0, received = 0, sent = 0;
+    QStringList active;
+    QString wireless;
+    bool present = false;
+    for (const QString &name : QDir(m_root + base).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        if (!QFile::exists(m_root + base + name + "/device"))
+            continue;
+        present = true;
+        const quint64 in = read(base + name + "/statistics/rx_bytes").trimmed().toULongLong();
+        const quint64 out = read(base + name + "/statistics/tx_bytes").trimmed().toULongLong();
+        received += in;
+        sent += out;
+        if (m_network.contains(name) && seconds > 0) {
+            down += since(in, m_network[name].first) / seconds;
+            up += since(out, m_network[name].second) / seconds;
+        }
+        m_network[name] = {in, out};
+        if (read(base + name + "/operstate").trimmed() == "up") {
+            active << name;
+            if (QFile::exists(m_root + base + name + "/wireless") || QFile::exists(m_root + base + name + "/phy80211"))
+                wireless = name;
+        }
+    }
+    if (!present)
+        return {{"present", false}};
+
+    QVariantMap result{{"present", true}, {"down", down}, {"up", up}, {"received", received},
+                       {"sent", sent}, {"interfaces", active.join(", ")}};
+    if (wireless.isEmpty())
+        return result;
+
+    // /proc/net/wireless: "wlan0: status link level noise ..."
+    for (const QByteArray &line : read("proc/net/wireless").split('\n')) {
+        const QList<QByteArray> parts = line.simplified().split(' ');
+        if (parts.size() > 3 && parts[0] == wireless.toUtf8() + ':') {
+            const double level = QByteArray(parts[3]).replace(".", "").toDouble();
+            if (level < 0)
+                result["signal"] = level;
+        }
+    }
+    // The network's name and link speed need `iw`, asked every few seconds. A
+    // made-up machine in a test is not asked about the real one.
+    m_sinceLink += seconds;
+    if (m_root == "/" && (m_link.isEmpty() || m_sinceLink >= 5)) {
+        m_sinceLink = 0;
+        QProcess iw;
+        iw.start("iw", {"dev", wireless, "link"});
+        if (iw.waitForFinished(500)) {
+            m_link.clear();
+            for (const QByteArray &line : iw.readAllStandardOutput().split('\n')) {
+                const QByteArray text = line.trimmed();
+                if (text.startsWith("SSID: "))
+                    m_link["ssid"] = QString::fromUtf8(text.mid(6));
+                else if (text.startsWith("tx bitrate: "))
+                    m_link["linkRate"] = text.mid(12).split(' ').value(0).toDouble();
+            }
+        }
+    }
+    result.insert(m_link);
     return result;
 }
 

@@ -15,7 +15,9 @@
 
 #include <csignal>
 
+#include "alerts.h"
 #include "backend.h"
+#include "desktop.h"
 #include "hardware.h"
 #include "prefs.h"
 #include "process.h"
@@ -203,6 +205,15 @@ void machine(const QString &root, int step) {
     put(root, "sys/block/nvme0n1/stat", QByteArray::number(10 * step) + " 0 " + QByteArray::number(2048 * step)
         + " 0 " + QByteArray::number(5 * step) + " 0 " + QByteArray::number(4096 * step) + " 0 0 "
         + QByteArray::number(250 * step) + " 0\n");
+    // A Wi-Fi adapter, and a container bridge that must not be counted.
+    put(root, "sys/class/net/wlan0/device/uevent", "");
+    put(root, "sys/class/net/wlan0/wireless/uevent", "");
+    put(root, "sys/class/net/wlan0/operstate", "up\n");
+    put(root, "sys/class/net/wlan0/statistics/rx_bytes", QByteArray::number(1000 * step) + "\n");
+    put(root, "sys/class/net/wlan0/statistics/tx_bytes", QByteArray::number(500 * step) + "\n");
+    put(root, "sys/class/net/docker0/operstate", "up\n");
+    put(root, "sys/class/net/docker0/statistics/rx_bytes", QByteArray::number(9000 * step) + "\n");
+    put(root, "proc/net/wireless", "Inter-| x\n face | y\n wlan0: 0000 70. -42. -256 0 0 0 0 0 0\n");
     // Two processes sharing one GPU client: it counts once, for the older.
     for (int pid : {10, 11}) {
         const QString folder = QString("proc/%1/").arg(pid);
@@ -255,6 +266,13 @@ private slots:
         QCOMPARE(data["gpu"].toMap()["watts"].toDouble(), 1.5);
         QCOMPARE(data["neural"].toMap()["load"].toDouble(), 50.0);
 
+        const QVariantMap network = data["network"].toMap();
+        QCOMPARE(network["down"].toDouble(), 1000.0);
+        QCOMPARE(network["up"].toDouble(), 500.0);
+        QCOMPARE(network["signal"].toDouble(), -42.0);
+        QCOMPARE(network["interfaces"].toString(), QString("wlan0"));
+        QVERIFY(!network.contains("ssid"));
+
         const QVariantMap disk = data["disk"].toMap();
         QCOMPARE(disk["size"].toDouble(), 2000000 * 512.0);
         QCOMPARE(disk["readRate"].toDouble(), 1048576.0);
@@ -290,21 +308,131 @@ private slots:
         QCOMPARE(data["memory"].toMap()["percent"].toDouble(), 0.0);
     }
 
-    void backendKeepsHistoryAndSorts() {
+    void backendSortsSearchesAndGroups() {
         Backend backend("/nowhere");
-        const QVariantList processes{QVariantMap{{"name", "busy"}, {"cpu", 90.0}, {"memory", 1.0}},
-                                     QVariantMap{{"name", "big"}, {"cpu", 1.0}, {"memory", 9.0}}};
-        for (int i = 0; i < Backend::HistoryLength + 5; ++i)
-            backend.apply({{"processes", processes}});
-        QCOMPARE(backend.history()["cpu"].toList().size(), Backend::HistoryLength);
+        const QVariantList processes{
+            QVariantMap{{"pid", 1}, {"name", "busy"}, {"cpu", 90.0}, {"memory", 1.0}},
+            QVariantMap{{"pid", 2}, {"name", "Web"}, {"cpu", 1.0}, {"memory", 6.0}},
+            QVariantMap{{"pid", 3}, {"name", "Web"}, {"cpu", 2.0}, {"memory", 5.0}}};
+        backend.apply({{"processes", processes}});
         QCOMPARE(backend.processes()[0].toMap()["name"].toString(), QString("busy"));
         backend.setSortKey("memory");
-        QCOMPARE(backend.processes()[0].toMap()["name"].toString(), QString("big"));
+        QCOMPARE(backend.processes()[0].toMap()["memory"].toDouble(), 6.0);
         backend.setSortKey("nonsense");
         QCOMPARE(backend.sortKey(), QString("memory"));
+        backend.setGrouped(true);
+        QCOMPARE(backend.matching(), 2);
+        QCOMPARE(backend.processes()[0].toMap()["memory"].toDouble(), 11.0);
+        QCOMPARE(backend.processes()[0].toMap()["count"].toInt(), 2);
+        backend.setFilter("we");
+        QCOMPARE(backend.matching(), 1);
         // A snapshot without processes keeps the last list.
         backend.apply({});
-        QCOMPARE(backend.processes().size(), 2);
+        QCOMPARE(backend.matching(), 1);
+
+        QVariantList many;
+        for (int i = 0; i < 150; ++i)
+            many << QVariantMap{{"pid", i}, {"name", QString::number(i)}};
+        backend.setFilter("");
+        backend.apply({{"processes", many}});
+        QList<int> sizes{int(backend.processes().size())};
+        for (int i = 0; i < 3; ++i) {
+            backend.showMore();
+            sizes << int(backend.processes().size());
+        }
+        QCOMPARE(sizes, (QList<int>{10, 30, 100, 10}));
+    }
+
+    void backendKeepsAnHourAndExportsIt() {
+        Backend backend("/nowhere");
+        QVERIFY(backend.history().isEmpty());
+        QCOMPARE(backend.exportHistory("/tmp"), QString());
+        const auto load = [](double value) {
+            return QVariantMap{{"cpu", QVariantMap{{"load", value}}}};
+        };
+        backend.apply(load(10), 0);
+        backend.apply(load(20), 1000);
+        QCOMPARE(backend.history()["cpu"].toList(), (QVariantList{10.0, 20.0}));
+        // A long gap (paused, asleep) is left empty rather than joined up.
+        backend.apply(load(30), 60000);
+        const QVariantList gapped = backend.history()["cpu"].toList();
+        QCOMPARE(gapped.size(), 61);
+        QCOMPARE(gapped.last().toDouble(), 30.0);
+        QVERIFY(gapped[30].isNull() || gapped[30].metaType().id() == QMetaType::Nullptr);
+
+        for (int i = 61; i <= 4000; ++i)
+            backend.apply(load(50), i * 1000);
+        QCOMPARE(backend.history()["cpu"].toList().size(), Backend::HistoryLength);
+        backend.nextRange();
+        backend.nextRange();
+        QCOMPARE(backend.range(), 3600);
+        QCOMPARE(backend.history()["cpu"].toList().size(), Backend::HistoryLength);
+
+        QTemporaryDir dir;
+        const QString path = backend.exportHistory(dir.path());
+        QVERIFY(path.startsWith(dir.path()));
+        // The header, and the hour that is kept: 3601 one-second samples.
+        QCOMPARE(lines(path), 3602);
+        QVERIFY(backend.exportHistory(dir.path()) != path);
+    }
+
+    void alertsSpeakOnceAfterALimitHolds() {
+        QTemporaryDir dir;
+        Prefs prefs(dir.filePath("siliscope.conf"));
+        QStringList sent;
+        Alerts alerts(&prefs, [&](const QString &title, const QString &) { sent << title; });
+        const QVariantMap hot{{"temperatures", QVariantList{QVariantMap{{"id", "soc"}, {"peak", 99.0}}}}};
+        const QVariantMap cool{{"temperatures", QVariantList{QVariantMap{{"id", "soc"}, {"peak", 50.0}}}}};
+
+        alerts.check(hot, 0);
+        QCOMPARE(sent.size(), 0);
+        alerts.check(hot, 6000);
+        alerts.check(hot, 9000);
+        QCOMPARE(sent.size(), 1);
+        // Flapping within ten minutes stays quiet; later it speaks again.
+        alerts.check(cool, 10000);
+        alerts.check(hot, 11000);
+        alerts.check(hot, 20000);
+        QCOMPARE(sent.size(), 1);
+        alerts.check(hot, 700000);
+        QCOMPARE(sent.size(), 2);
+
+        const QVariantMap full{{"disk", QVariantMap{{"volumeFree", 1e9}}}, {"memory", QVariantMap{{"pressure", 50.0}}}};
+        prefs.setWarnings(false);
+        alerts.check(full, 800000);
+        alerts.check(full, 900000);
+        QCOMPARE(sent.size(), 2);
+        prefs.setWarnings(true);
+        alerts.check(full, 900000);
+        alerts.check(full, 906000);
+        QCOMPARE(sent.size(), 4);
+        // A machine that reports nothing raises nothing.
+        alerts.check({}, 2000000);
+        alerts.check({}, 2006000);
+        QCOMPARE(sent.size(), 4);
+    }
+
+    void desktopChangesOnlyWhatItIsAskedTo() {
+        QTemporaryDir dir;
+        QList<QStringList> ran;
+        QVERIFY(put(dir.path(), "omarchy/shell.json",
+                    R"({"bar":{"layout":{"right":[{"id":"other"},{"id":"robbie.siliscope","show":"memory"}]}}})"));
+        Desktop desktop(dir.path(), [&](const QString &program, const QStringList &arguments) {
+            ran << (QStringList{program} + arguments);
+        });
+        QCOMPARE(desktop.barFigure(), QString("memory"));
+        QVERIFY(ran.isEmpty());
+        desktop.setBarFigure("rm -rf");
+        desktop.setBarFigure("power");
+        QCOMPARE(ran.size(), 1);
+        QCOMPARE(ran[0], (QStringList{"omarchy", "bar", "set", "robbie.siliscope", "show", "power"}));
+
+        desktop.setBackground(true);
+        const QString unit = dir.filePath("systemd/user/siliscope-watch.service");
+        QVERIFY(QFile::exists(unit));
+        QVERIFY(ran.last().last().contains("enable --now siliscope-watch.service"));
+        desktop.setBackground(false);
+        QCOMPARE(ran.last(), (QStringList{"systemctl", "--user", "disable", "--now", "siliscope-watch.service"}));
     }
 
     void backendSamplesOnItsOwnThread() {
@@ -591,6 +719,8 @@ private slots:
 
         Prefs prefs(dir.filePath("siliscope.conf"));
 
+        Desktop desktop(dir.path(), [](const QString &, const QStringList &) {});
+
         QQmlApplicationEngine engine;
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
@@ -601,6 +731,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("prefs", &prefs);
+        engine.rootContext()->setContextProperty("desktop", &desktop);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -708,6 +839,32 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!popup->property("visible").toBool());
         engine.rootContext()->setContextProperty("backend", &backend);
+
+        // Typing in the search takes plain keys as letters, not commands.
+        auto *search = item(window->contentItem(), "search");
+        QVERIFY(search);
+        QTest::keyClick(window, '/');
+        QTRY_VERIFY(search->hasActiveFocus());
+        for (const char letter : {'a', 'q', 'h'})
+            QTest::keyClick(window, letter);
+        QCOMPARE(backend.filter(), QString("aqh"));
+        QVERIFY(!backend.grouped());
+        QCOMPARE(backend.range(), 120);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(backend.filter(), QString());
+        QVERIFY(!search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_H);
+        QCOMPARE(backend.range(), 900);
+        QTest::keyClick(window, Qt::Key_A);
+        QVERIFY(backend.grouped());
+        QTest::keyClick(window, Qt::Key_A);
+
+        auto *settings = window->findChild<QObject *>("settings");
+        QVERIFY(settings);
+        QTest::keyClick(window, ',');
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!settings->property("visible").toBool());
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

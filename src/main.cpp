@@ -1,5 +1,6 @@
 // siliscope — a live monitor for Apple Silicon machines running Linux.
 
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -10,15 +11,39 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "alerts.h"
 #include "backend.h"
+#include "desktop.h"
 #include "prefs.h"
+#include "sampler.h"
 #include "theme.h"
 #include "translator.h"
 
-int main(int argc, char *argv[]) {
+// `siliscope --watch`: no window, only the warnings, for the background service.
+static int watch(int argc, char *argv[]) {
+    qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
     app.setApplicationName("siliscope");
-    app.setApplicationVersion("0.3.0");
+    Translator translator;
+    app.installTranslator(&translator);
+    Prefs prefs;
+    Alerts alerts(&prefs);
+    Sampler sampler;
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &app, [&] {
+        prefs.sync();
+        alerts.check(sampler.sample(5, false), QDateTime::currentMSecsSinceEpoch());
+    });
+    timer.start(5000);
+    return app.exec();
+}
+
+int main(int argc, char *argv[]) {
+    if (argc > 1 && qstrcmp(argv[1], "--watch") == 0)
+        return watch(argc, argv);
+    QGuiApplication app(argc, argv);
+    app.setApplicationName("siliscope");
+    app.setApplicationVersion("0.4.0");
 
     // Matches the window to siliscope.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -36,6 +61,13 @@ int main(int argc, char *argv[]) {
     Theme theme;
     Prefs prefs;
     Backend backend;
+    Desktop desktop;
+    Alerts alerts(&prefs);
+    // With the background watcher on, it speaks for both of us.
+    QObject::connect(&backend, &Backend::dataChanged, &alerts, [&] {
+        if (!prefs.background())
+            alerts.check(backend.data(), QDateTime::currentMSecsSinceEpoch());
+    });
     backend.start();
 
     QQmlApplicationEngine engine;
@@ -44,6 +76,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("prefs", &prefs);
+    engine.rootContext()->setContextProperty("desktop", &desktop);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

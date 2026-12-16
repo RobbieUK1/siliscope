@@ -1,10 +1,11 @@
 # Siliscope
 
-## ⬇️ Install version 0.3.0
+## ⬇️ Install version 0.4.0
 
 ```bash
 git clone <this repository> siliscope && cd siliscope
 bin/build && cmake --install build --prefix ~/.local
+bin/install-widget   # optional: the Omarchy bar widget
 ```
 
 A live monitor for Apple Silicon machines running Linux, following the Omarchy theme and language.
@@ -21,7 +22,8 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 | Power | Whole system, charger input, heatpipe, 3.8 V rail, GPU, battery flow, health, cycles |
 | Swap | Each swap device, zram compression, swap-in and swap-out rates |
 | Heat and Neural Engine | Temperatures, fans, Neural Engine busy time and jobs |
-| Processes | CPU, RAM, GPU time and GPU memory. Click one for its details, and to stop or kill it |
+| Processes | CPU, RAM, GPU time and GPU memory; search by name, group by name, show up to 100. Click one for its details, and to stop or kill it |
+| Network | Download and upload, Wi-Fi name, signal and link speed, totals since start-up |
 | SSD | Read and write speed, operations, busy time, temperature, space on the Linux volume. Wear and health need administrator rights and are not shown |
 
 The CPU, memory, GPU and SSD panels also list their hardware: core types and caches, GPU cores, drive model and file system. Memory type and bandwidth are Apple's published figures for the chip, as the machine does not report them.
@@ -29,6 +31,12 @@ The CPU, memory, GPU and SSD panels also list their hardware: core types and cac
 ## Arranging it
 
 Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse wheel) makes everything bigger or smaller. Both are remembered in `~/.config/siliscope/siliscope.conf`.
+
+## Warnings, history and the bar
+
+- **Warnings:** a notification when memory pressure, chip temperature or free disk space crosses your limit. Turn on "Keep watching when Siliscope is closed" to run `siliscope --watch` as a systemd user service.
+- **History:** graphs cover 2 minutes, 15 minutes or 1 hour (`H`). `E` saves what is kept, up to the last hour, as a CSV file in Downloads. History starts afresh each launch.
+- **Bar widget:** shows CPU load, memory in use or system watts; choose which in Siliscope's settings (`,`) or the Omarchy bar settings. Click it to open Siliscope.
 
 ## Keys
 
@@ -43,6 +51,12 @@ Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse whe
 | S, K (in the details) | Stop (ask it to quit) or kill (force it), then Enter to confirm |
 | C, M, G, V | Sort processes by CPU, RAM, GPU, GPU memory |
 | ↑ / ↓ | Scroll |
+| / | Search processes |
+| A | Group processes by name |
+| N | Show more or fewer processes |
+| H | Graph range: 2 min, 15 min, 1 h |
+| E | Export the history |
+| , | Settings |
 | ? | Show the shortcuts |
 | Q | Quit |
 
@@ -51,6 +65,8 @@ Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse whe
 Everything is read from `/proc` and `/sys` without root. The sensors are those of the Asahi-family drivers (`macsmc_hwmon`, the Apple GPU driver's `agx_stats` and `gpu_memory`, and `ane_stats`).
 
 - There is no separate CPU power figure: Linux does not report one on this hardware.
-- GPU load and the requested clock are what the GPU driver reports, not a measurement of its own.
-- GPU use per process is shown only for your own processes.
+- CPU and GPU clocks are the speed asked for, not a measurement. GPU load is what the driver reports, and reads about 10% when nearly idle.
+- Temperatures show the middle sensor of each group, with the hottest beside it.
+- GPU use per process is shown only for your own processes, is approximate and tends to read low.
+- GPU watts and Neural Engine activity are unverified.
 - Tested on a MacBook Pro 16" (M1 Max). Other Apple Silicon machines should work, with any figure they lack shown as —.
