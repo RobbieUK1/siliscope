@@ -1,5 +1,6 @@
 {
   "cpu": "CPU load %1 · click to open Siliscope",
   "memory": "Memory in use %1 · click to open Siliscope",
-  "power": "System power %1 · click to open Siliscope"
+  "power": "System power %1 · click to open Siliscope",
+  "temperature": "CPU temperature %1, hottest sensor %2 · click to open Siliscope"
 }

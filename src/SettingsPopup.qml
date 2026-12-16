@@ -96,6 +96,7 @@ FitPopup {
         Repeater {
             model: [
                 { id: "cpu", name: qsTr("Show CPU load") },
+                { id: "temperature", name: qsTr("Show CPU temperature") },
                 { id: "memory", name: qsTr("Show memory in use") },
                 { id: "power", name: qsTr("Show system watts") }
             ]

@@ -11,13 +11,15 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  readonly property string show: ["cpu", "memory", "power"].indexOf(String(setting("show", "cpu"))) >= 0
+  readonly property string show: ["cpu", "temperature", "memory", "power"].indexOf(String(setting("show", "cpu"))) >= 0
     ? String(setting("show", "cpu")) : "cpu"
   property real value: -1
   property real lastBusy: -1
   property real lastTotal: 0
   // The sensor's file, whose number changes between boots.
   property string powerFile: ""
+  property var coreFiles: []
+  property real peak: -1
 
   onShowChanged: {
     value = -1
@@ -28,6 +30,10 @@ BarWidget {
   function refresh() {
     if (show === "cpu") stat.reload()
     else if (show === "memory") meminfo.reload()
+    else if (show === "temperature") {
+      if (coreFiles.length === 0) { if (!coreFinder.running) coreFinder.running = true }
+      else if (!cores.running) cores.running = true
+    }
     else if (powerFile !== "") power.reload()
     else if (!finder.running) finder.running = true
   }
@@ -46,6 +52,34 @@ BarWidget {
     var total = /MemTotal:\s+(\d+)/.exec(text)
     var available = /MemAvailable:\s+(\d+)/.exec(text)
     if (total && available) value = 100 * (1 - Number(available[1]) / Number(total[1]))
+  }
+
+  // The middle of the CPU core sensors, as Siliscope shows it; the hottest
+  // alone reads high, so it goes in the tooltip.
+  function readCores(text) {
+    var values = text.trim().split("\n").map(Number).filter(function(v) { return v > 0 })
+    if (values.length === 0) return
+    values.sort(function(a, b) { return a - b })
+    var middle = (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2
+    value = middle / 1000
+    peak = values[values.length - 1] / 1000
+  }
+
+  Process {
+    id: coreFinder
+    command: ["sh", "-c", "for l in /sys/class/hwmon/hwmon*/temp*_label; do case \"$(cat \"$l\")\" in E-cluster*|P[0-9]-cluster*) echo \"${l%_label}_input\";; esac; done"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        root.coreFiles = text.trim().split("\n").filter(function(f) { return f !== "" })
+        if (root.coreFiles.length > 0) cores.running = true
+      }
+    }
+  }
+
+  Process {
+    id: cores
+    command: ["cat"].concat(root.coreFiles)
+    stdout: StdioCollector { onStreamFinished: if (root.show === "temperature") root.readCores(text) }
   }
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -74,15 +108,17 @@ BarWidget {
   }
 
   readonly property string number: value < 0 ? "—" : Commons.I18n.formatNumber(value, show === "power" && value < 10 ? 1 : 0)
-  readonly property string figure: show === "power" ? number + " W" : number + "%"
-  readonly property string icon: show === "cpu" ? "󰻠" : show === "memory" ? "󰍛" : "󱐋"
+  readonly property string figure: show === "power" ? number + " W" : show === "temperature" ? number + " °C" : number + "%"
+  readonly property string icon: show === "cpu" ? "󰻠" : show === "temperature" ? "\u{F050F}" : show === "memory" ? "󰍛" : "󱐋"
 
   WidgetButton {
     id: button
     anchors.fill: parent
     bar: root.bar
     text: root.vertical ? root.icon : root.icon + " " + root.figure
-    tooltipText: strings.t(root.show).arg(root.figure)
+    tooltipText: root.show === "temperature"
+      ? strings.t("temperature").arg(root.figure).arg(root.peak < 0 ? "—" : Commons.I18n.formatNumber(root.peak, 0) + " °C")
+      : strings.t(root.show).arg(root.figure)
     onPressed: function() { root.bar.run("omarchy-launch-or-focus siliscope \"$HOME/.local/bin/siliscope\"") }
   }
 }

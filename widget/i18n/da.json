@@ -1,5 +1,6 @@
 {
   "cpu": "CPU-belastning %1 · klik for at åbne Siliscope",
   "memory": "Hukommelse i brug %1 · klik for at åbne Siliscope",
-  "power": "Systemets strømforbrug %1 · klik for at åbne Siliscope"
+  "power": "Systemets strømforbrug %1 · klik for at åbne Siliscope",
+  "temperature": "CPU-temperatur %1, varmeste sensor %2 · klik for at åbne Siliscope"
 }

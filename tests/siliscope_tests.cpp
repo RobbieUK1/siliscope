@@ -427,6 +427,9 @@ private slots:
         QCOMPARE(ran.size(), 1);
         QCOMPARE(ran[0], (QStringList{"omarchy", "bar", "set", "robbie.siliscope", "show", "power"}));
 
+        desktop.setBarFigure("temperature");
+        QCOMPARE(ran.last().last(), QString("temperature"));
+
         desktop.setBackground(true);
         const QString unit = dir.filePath("systemd/user/siliscope-watch.service");
         QVERIFY(QFile::exists(unit));

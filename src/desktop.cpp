@@ -56,7 +56,7 @@ void Desktop::readBarFigure() {
 }
 
 void Desktop::setBarFigure(const QString &figure) {
-    static const QStringList figures{"cpu", "memory", "power"};
+    static const QStringList figures{"cpu", "temperature", "memory", "power"};
     if (!figures.contains(figure) || figure == m_figure)
         return;
     m_figure = figure;
