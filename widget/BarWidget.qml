@@ -21,6 +21,23 @@ BarWidget {
   property var coreFiles: []
   property real peak: -1
 
+  property bool popupOpen: false
+  function close() { popupOpen = false }
+
+  function openApp() {
+    close()
+    root.bar.run("omarchy-launch-or-focus siliscope \"$HOME/.local/bin/siliscope\"")
+  }
+  // The shell saves the choice and hands it back as this widget's setting.
+  function choose(figure) {
+    close()
+    root.bar.run("omarchy bar set robbie.siliscope show " + figure)
+  }
+  function remove() {
+    close()
+    root.bar.run("omarchy plugin disable robbie.siliscope")
+  }
+
   onShowChanged: {
     value = -1
     lastBusy = -1
@@ -119,6 +136,44 @@ BarWidget {
     tooltipText: root.show === "temperature"
       ? strings.t("temperature").arg(root.figure).arg(root.peak < 0 ? "—" : Commons.I18n.formatNumber(root.peak, 0) + " °C")
       : strings.t(root.show).arg(root.figure)
-    onPressed: function() { root.bar.run("omarchy-launch-or-focus siliscope \"$HOME/.local/bin/siliscope\"") }
+    onPressed: function(mouseButton) {
+      if (mouseButton === Qt.RightButton) root.popupOpen = !root.popupOpen
+      else root.openApp()
+    }
+  }
+
+  component Choice: Button {
+    width: parent.width
+    leftAlign: true
+    foreground: Commons.Color.popups.text
+  }
+
+  PopupCard {
+    id: popup
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.popupOpen
+    contentWidth: popup.fittedContentWidth(Style.space(240))
+    contentHeight: popup.fittedContentHeight(menu.implicitHeight)
+
+    Column {
+      id: menu
+      width: parent.width
+      spacing: Style.space(2)
+
+      Repeater {
+        model: ["cpu", "temperature", "memory", "power"]
+        delegate: Choice {
+          required property string modelData
+          text: strings.t("menu." + modelData)
+          selected: root.show === modelData
+          onClicked: root.choose(modelData)
+        }
+      }
+      Rectangle { width: parent.width; height: 1; color: Commons.Color.popups.text; opacity: 0.2 }
+      Choice { text: strings.t("menu.open"); onClicked: root.openApp() }
+      Choice { text: strings.t("menu.remove"); onClicked: root.remove() }
+    }
   }
 }

@@ -48,9 +48,12 @@ void Desktop::readBarFigure() {
     QFile file(m_config + "/omarchy/shell.json");
     if (!file.open(QIODevice::ReadOnly))
         return;
-    const QString figure = find(QJsonDocument::fromJson(file.readAll()).object(), Widget).value("show").toString("cpu");
-    if (figure != m_figure) {
+    const QJsonObject bar = QJsonDocument::fromJson(file.readAll()).object().value("bar").toObject();
+    const QJsonObject entry = find(bar.value("layout"), Widget);
+    const QString figure = entry.value("show").toString("cpu");
+    if (figure != m_figure || m_onBar == entry.isEmpty()) {
         m_figure = figure;
+        m_onBar = !entry.isEmpty();
         emit barFigureChanged();
     }
 }
@@ -61,6 +64,17 @@ void Desktop::setBarFigure(const QString &figure) {
         return;
     m_figure = figure;
     m_run("omarchy", {"bar", "set", Widget, "show", figure});
+    emit barFigureChanged();
+}
+
+void Desktop::setOnBar(bool on) {
+    if (on == m_onBar)
+        return;
+    m_onBar = on;
+    if (on)
+        m_run("omarchy", {"bar", "put", Widget, "--section", "right"});
+    else
+        m_run("omarchy", {"plugin", "disable", Widget});
     emit barFigureChanged();
 }
 

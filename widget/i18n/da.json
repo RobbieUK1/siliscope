@@ -1,6 +1,12 @@
 {
-  "cpu": "CPU-belastning %1 · klik for at åbne Siliscope",
-  "memory": "Hukommelse i brug %1 · klik for at åbne Siliscope",
-  "power": "Systemets strømforbrug %1 · klik for at åbne Siliscope",
-  "temperature": "CPU-temperatur %1, varmeste sensor %2 · klik for at åbne Siliscope"
+  "cpu": "CPU-belastning %1 · højreklik for valg",
+  "memory": "Hukommelse i brug %1 · højreklik for valg",
+  "power": "Systemets strømforbrug %1 · højreklik for valg",
+  "temperature": "CPU-temperatur %1, varmeste sensor %2 · højreklik for valg",
+  "menu.cpu": "CPU-belastning",
+  "menu.temperature": "CPU-temperatur",
+  "menu.memory": "Hukommelse i brug",
+  "menu.power": "Systemets watt",
+  "menu.open": "Åbn Siliscope",
+  "menu.remove": "Fjern fra bjælken"
 }

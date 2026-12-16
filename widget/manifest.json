@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "robbie.siliscope",
   "name": "Siliscope",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "author": "robbie",
   "license": "MIT",
   "description": "CPU load or temperature, memory in use or system watts in the bar; click to open Siliscope",

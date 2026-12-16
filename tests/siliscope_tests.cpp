@@ -430,6 +430,12 @@ private slots:
         desktop.setBarFigure("temperature");
         QCOMPARE(ran.last().last(), QString("temperature"));
 
+        QVERIFY(desktop.onBar());
+        desktop.setOnBar(false);
+        QCOMPARE(ran.last(), (QStringList{"omarchy", "plugin", "disable", "robbie.siliscope"}));
+        desktop.setOnBar(true);
+        QCOMPARE(ran.last(), (QStringList{"omarchy", "bar", "put", "robbie.siliscope", "--section", "right"}));
+
         desktop.setBackground(true);
         const QString unit = dir.filePath("systemd/user/siliscope-watch.service");
         QVERIFY(QFile::exists(unit));

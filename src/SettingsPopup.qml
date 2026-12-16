@@ -93,6 +93,13 @@ FitPopup {
             wrapMode: Text.Wrap
             text: qsTr("The bar widget is not installed.")
         }
+        CheckBox {
+            objectName: "onBar"
+            enabled: desktop.barInstalled
+            text: qsTr("Show in the top bar")
+            checked: desktop.onBar
+            onToggled: desktop.setOnBar(checked)
+        }
         Repeater {
             model: [
                 { id: "cpu", name: qsTr("Show CPU load") },

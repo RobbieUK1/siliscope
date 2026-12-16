@@ -1,6 +1,12 @@
 {
-  "cpu": "CPU load %1 · click to open Siliscope",
-  "memory": "Memory in use %1 · click to open Siliscope",
-  "power": "System power %1 · click to open Siliscope",
-  "temperature": "CPU temperature %1, hottest sensor %2 · click to open Siliscope"
+  "cpu": "CPU load %1 · right-click for choices",
+  "memory": "Memory in use %1 · right-click for choices",
+  "power": "System power %1 · right-click for choices",
+  "temperature": "CPU temperature %1, hottest sensor %2 · right-click for choices",
+  "menu.cpu": "CPU load",
+  "menu.temperature": "CPU temperature",
+  "menu.memory": "Memory in use",
+  "menu.power": "System watts",
+  "menu.open": "Open Siliscope",
+  "menu.remove": "Remove from the bar"
 }

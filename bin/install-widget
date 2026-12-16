@@ -3,7 +3,13 @@
 set -e
 cd "$(dirname "$0")/.."
 target="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/robbie.siliscope"
+update=""
+[[ -d $target ]] && update=1
 mkdir -p "$target"
 cp -r widget/. "$target/"
 omarchy plugin rescan >/dev/null 2>&1 || omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
 omarchy bar put robbie.siliscope --section right
+# The shell keeps a widget's old code until it restarts.
+if [[ -n $update ]]; then
+  omarchy restart shell
+fi
