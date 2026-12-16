@@ -1,0 +1,13 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="Card.qml">Card.qml</file>
+        <file alias="Stat.qml">Stat.qml</file>
+        <file alias="Meter.qml">Meter.qml</file>
+        <file alias="Graph.qml">Graph.qml</file>
+        <file alias="ProcessRow.qml">ProcessRow.qml</file>
+        <file alias="siliscope.svg">../share/siliscope.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
+</RCC>

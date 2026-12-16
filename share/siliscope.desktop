@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Siliscope
+Comment=Live CPU, GPU, memory and power monitor for Apple Silicon
+Comment[da]=Live overvågning af CPU, GPU, hukommelse og strøm på Apple Silicon
+Exec=siliscope
+Icon=siliscope
+Terminal=false
+Categories=System;Monitor;
+StartupWMClass=siliscope
