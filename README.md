@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.5.1
+## ⬇️ Install version 0.6.0
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
@@ -37,7 +37,7 @@ Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse whe
 
 - **Warnings:** a notification when memory pressure, chip temperature or free disk space crosses your limit. Turn on "Keep watching when Siliscope is closed" to run `siliscope --watch` as a systemd user service.
 - **History:** graphs cover 2 minutes, 15 minutes or 1 hour (`H`). `E` saves what is kept, up to the last hour, as a CSV file in Downloads. History starts afresh each launch.
-- **Bar widget:** shows CPU load, CPU temperature (middle core sensor, hottest in the tooltip), memory in use or system watts; choose which in Siliscope's settings (`,`) or the Omarchy bar settings. Click it to open Siliscope; right-click it to change the figure or remove it from the bar. Siliscope's settings put it back.
+- **Bar widget:** shows CPU load, CPU temperature (middle core sensor, hottest in the tooltip), memory in use or system watts; choose which in Siliscope's settings (`,`) or the Omarchy bar settings. Click it for a graph of the last ten minutes (pin it, drag it by its header, switch °C/°F), with a button to open Siliscope; right-click it to change the figure or remove it from the bar. Siliscope's settings put it back.
 
 ## Keys
 

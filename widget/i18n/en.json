@@ -1,12 +1,16 @@
 {
-  "cpu": "CPU load %1 · right-click for choices",
-  "memory": "Memory in use %1 · right-click for choices",
-  "power": "System power %1 · right-click for choices",
-  "temperature": "CPU temperature %1, hottest sensor %2 · right-click for choices",
+  "cpu": "CPU load %1 · click for a graph, right-click for choices",
+  "memory": "Memory in use %1 · click for a graph, right-click for choices",
+  "power": "System power %1 · click for a graph, right-click for choices",
+  "temperature": "CPU temperature %1, hottest sensor %2 · click for a graph, right-click for choices",
   "menu.cpu": "CPU load",
   "menu.temperature": "CPU temperature",
   "menu.memory": "Memory in use",
   "menu.power": "System watts",
   "menu.open": "Open Siliscope",
-  "menu.remove": "Remove from the bar"
+  "menu.remove": "Remove from the bar",
+  "graph.ago": "−10 min",
+  "graph.now": "Now",
+  "graph.pin": "Pin: keep open above other windows",
+  "graph.unpin": "Unpin: close when clicking outside"
 }

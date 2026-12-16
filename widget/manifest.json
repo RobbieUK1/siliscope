@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "robbie.siliscope",
   "name": "Siliscope",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "author": "robbie",
   "license": "MIT",
-  "description": "CPU load or temperature, memory in use or system watts in the bar; click to open Siliscope",
+  "description": "CPU load or temperature, memory in use or system watts in the bar; click for a ten-minute graph",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
@@ -14,9 +14,10 @@
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right",
-    "defaults": { "show": "cpu" },
+    "defaults": { "show": "cpu", "unit": "C" },
     "schema": [
-      { "key": "show", "type": "enum", "label": "Figure to show", "options": ["cpu", "temperature", "memory", "power"], "defaultValue": "cpu" }
+      { "key": "show", "type": "enum", "label": "Figure to show", "options": ["cpu", "temperature", "memory", "power"], "defaultValue": "cpu" },
+      { "key": "unit", "type": "enum", "label": "Temperature unit", "options": ["C", "F"], "defaultValue": "C" }
     ]
   }
 }
