@@ -1,9 +1,10 @@
 #include "backend.h"
+#include "process.h"
 
 #include <algorithm>
 
 Backend::Backend(const QString &root, QObject *parent)
-    : QObject(parent), m_sampler(std::make_unique<Sampler>(root)) {
+    : QObject(parent), m_root(root), m_sampler(std::make_unique<Sampler>(root)) {
     m_worker.moveToThread(&m_thread);
     m_timer.setInterval(m_interval);
     connect(&m_timer, &QTimer::timeout, this, &Backend::request);
@@ -60,6 +61,9 @@ void Backend::apply(const QVariantMap &snapshot) {
     remember("swap", m_data["swap"].toMap()["percent"].toDouble());
     remember("power", m_data["power"].toMap()["system"].toDouble());
 
+    remember("diskRead", m_data["disk"].toMap()["readRate"].toDouble());
+    remember("diskWrite", m_data["disk"].toMap()["writeRate"].toDouble());
+
     emit dataChanged();
     if (listed)
         emit processesChanged();
@@ -83,6 +87,21 @@ QVariantList Backend::processes() const {
         return x != y ? x > y : left["memory"].toDouble() > right["memory"].toDouble();
     });
     return sorted.mid(0, 10);
+}
+
+QVariantMap Backend::process(int pid) const {
+    for (const QVariant &row : m_allProcesses)
+        if (row.toMap()["pid"].toInt() == pid)
+            return row.toMap();
+    return {};
+}
+
+QVariantMap Backend::processDetails(int pid) const {
+    return Process::details(m_root, pid);
+}
+
+QString Backend::endProcess(int pid, const QString &started, bool force) const {
+    return Process::end(m_root, pid, started, force);
 }
 
 void Backend::setSortKey(const QString &key) {

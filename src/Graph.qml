@@ -18,17 +18,24 @@ Rectangle {
     radius: Math.min(3, theme.radius)
 
     onValuesChanged: canvas.requestPaint()
+    onSecondChanged: canvas.requestPaint()
     onLineChanged: canvas.requestPaint()
 
     Canvas {
         id: canvas
-        anchors.fill: parent
+        // Painted at the zoomed size and shown scaled down, to stay sharp.
+        width: parent.width * prefs.zoom
+        height: parent.height * prefs.zoom
+        scale: 1 / prefs.zoom
+        transformOrigin: Item.TopLeft
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
+            ctx.scale(prefs.zoom, prefs.zoom)
+            const width = graph.width, height = graph.height
             let top = graph.maximum
             if (top <= 0)
-                top = Math.max(1, ...graph.values) * 1.15
+                top = Math.max(1, ...graph.values, ...(graph.second || [])) * 1.15
             const step = width / (graph.length - 1)
             const draw = (values, color, fill) => {
                 if (!values || values.length < 2)

@@ -28,6 +28,7 @@ private:
     QVariantMap gpu() const;
     QVariantMap power() const;
     QVariantMap neural(double seconds);
+    QVariantMap disk(double seconds);
     QVariantList processes(double seconds);
 
     QString m_root;
@@ -38,5 +39,8 @@ private:
     quint64 m_swapIn = 0, m_swapOut = 0;
     quint64 m_aneBusy = 0, m_aneJobs = 0;
     bool m_haveSwap = false, m_haveAne = false;
+    // Sectors read and written, requests finished, and milliseconds busy.
+    quint64 m_diskRead = 0, m_diskWritten = 0, m_diskRequests = 0, m_diskBusy = 0;
+    bool m_haveDisk = false;
     double m_sinceProcesses = 0;
 };

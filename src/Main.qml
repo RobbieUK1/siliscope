@@ -26,6 +26,7 @@ ApplicationWindow {
     readonly property var swap: backend.data.swap || ({})
     readonly property var power: backend.data.power || ({})
     readonly property var neural: backend.data.neural || ({})
+    readonly property var disk: backend.data.disk || ({})
 
     readonly property color cpuColor: theme.accent
     readonly property color gpuColor: theme.colors.magenta || "#c678dd"
@@ -68,6 +69,28 @@ ApplicationWindow {
                  "Not charging": qsTr("Not charging"), "Full": qsTr("Full") }[status] || status || "—"
     }
 
+    // The process picked in the list, kept by number as the list re-sorts.
+    property int selectedPid: 0
+    function select(by) {
+        const list = backend.processes
+        if (!list.length)
+            return
+        const at = list.findIndex(p => p.pid === selectedPid)
+        selectedPid = list[at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + by))].pid
+        const card = content.panel("processes")
+        page.scroll(card.y < page.contentY || card.y + card.height > page.contentY + page.height
+                    ? card.y - page.contentY : 0)
+    }
+    function inspect(pid) {
+        if (!pid)
+            return
+        selectedPid = pid
+        processPopup.show(pid)
+    }
+
+    Shortcut { enabled: !processPopup.opened; sequence: "J"; onActivated: win.select(1) }
+    Shortcut { enabled: !processPopup.opened; sequence: "K"; onActivated: win.select(-1) }
+    Shortcut { enabled: !processPopup.opened; sequence: "Return"; onActivated: win.inspect(win.selectedPid) }
     Shortcut { sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Space"; onActivated: backend.togglePause() }
@@ -77,11 +100,20 @@ ApplicationWindow {
     Shortcut { sequence: "M"; onActivated: backend.sortKey = "memory" }
     Shortcut { sequence: "G"; onActivated: backend.sortKey = "gpu" }
     Shortcut { sequence: "V"; onActivated: backend.sortKey = "gpuMemory" }
+    Shortcut { sequence: "Ctrl++"; onActivated: prefs.zoomIn() }
+    Shortcut { sequence: "Ctrl+="; onActivated: prefs.zoomIn() }
+    Shortcut { sequence: "Ctrl+-"; onActivated: prefs.zoomOut() }
+    Shortcut { sequence: "Ctrl+0"; onActivated: prefs.resetZoom() }
+    Shortcut { sequence: "R"; onActivated: prefs.resetOrder() }
     Shortcut { sequence: "Down"; onActivated: page.scroll(80) }
     Shortcut { sequence: "Up"; onActivated: page.scroll(-80) }
 
     Item {
-        anchors.fill: parent
+        objectName: "zoomed"
+        width: parent.width / prefs.zoom
+        height: parent.height / prefs.zoom
+        scale: prefs.zoom
+        transformOrigin: Item.TopLeft
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
@@ -92,24 +124,41 @@ ApplicationWindow {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
+            WheelHandler {
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: event => event.angleDelta.y > 0 ? prefs.zoomIn() : prefs.zoomOut()
+            }
+            // A panel dragged to the top or bottom edge brings the rest into view.
+            Timer {
+                running: content.dragged !== null
+                interval: 16
+                repeat: true
+                onTriggered: {
+                    const item = content.dragged
+                    const top = item.y + content.y - page.contentY
+                    const by = top < 0 ? -10 : top + 48 > page.height ? 10 : 0
+                    const before = page.contentY
+                    page.scroll(by)
+                    item.y += page.contentY - before
+                }
+            }
             function scroll(by) {
-                contentY = Math.max(0, Math.min(contentHeight - height, contentY + by))
+                contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + by))
             }
 
-            ColumnLayout {
-                id: content
-                x: 12
-                y: 12
-                width: page.width - 24
-                spacing: 12
-
-                GridLayout {
-                    Layout.fillWidth: true
+                Board {
+                    id: content
+                    objectName: "board"
+                    x: 12
+                    y: 12
+                    width: page.width - 24
                     columns: width >= 1100 ? 3 : width >= 700 ? 2 : 1
-                    columnSpacing: 12
-                    rowSpacing: 12
+                    order: prefs.order
+                    mirrored: win.rightToLeft
+                    onMoved: (panel, to) => prefs.move(panel, to)
 
                     Card {
+                        key: "cpu"
                         title: qsTr("CPU")
                         headline: win.percent(win.cpu.load)
                         headlineName: "cpuLoad"
@@ -157,6 +206,7 @@ ApplicationWindow {
                     }
 
                     Card {
+                        key: "memory"
                         title: qsTr("Unified memory")
                         headline: win.percent(win.memory.percent)
                         headlineName: "memoryLoad"
@@ -185,6 +235,7 @@ ApplicationWindow {
                     }
 
                     Card {
+                        key: "gpu"
                         title: qsTr("GPU")
                         headline: win.gpu.present === false ? "—" : win.percent(win.gpu.load)
                         headlineName: "gpuLoad"
@@ -212,6 +263,7 @@ ApplicationWindow {
                     }
 
                     Card {
+                        key: "power"
                         title: qsTr("Power")
                         headline: win.watts(win.power.system)
                         headlineName: "systemPower"
@@ -238,6 +290,7 @@ ApplicationWindow {
                     }
 
                     Card {
+                        key: "swap"
                         title: qsTr("Swap")
                         headline: win.percent(win.swap.percent)
                         headlineName: "swapLoad"
@@ -272,6 +325,7 @@ ApplicationWindow {
                     }
 
                     Card {
+                        key: "heat"
                         title: qsTr("Heat and Neural Engine")
                         headline: {
                             const chip = (backend.data.temperatures || []).find(t => t.id === "soc")
@@ -306,35 +360,70 @@ ApplicationWindow {
                                 : "—"
                         }
                     }
-                }
 
-                Card {
-                    title: qsTr("Busiest processes")
+                    Card {
+                        key: "processes"
+                        half: true
+                        title: qsTr("Busiest processes")
 
-                    ProcessRow {
-                        heading: true
-                        name: qsTr("Process")
-                        cpu: qsTr("CPU")
-                        memory: qsTr("RAM")
-                        gpu: qsTr("GPU")
-                        gpuMemory: qsTr("GPU memory")
-                    }
-                    Repeater {
-                        model: backend.processes.length
-                        delegate: ProcessRow {
-                            required property int index
-                            readonly property var process: backend.processes[index] || ({})
-                            objectName: "process" + index
-                            name: process.name || ""
-                            cpu: win.percent(process.cpu)
-                            memory: win.bytes(process.memory)
-                            gpu: process.gpuMemory > 0 ? win.percent(process.gpu) : "—"
-                            gpuMemory: process.gpuMemory > 0 ? win.bytes(process.gpuMemory) : "—"
+                        ProcessRow {
+                            heading: true
+                            name: qsTr("Process")
+                            cpu: qsTr("CPU")
+                            memory: qsTr("RAM")
+                            gpu: qsTr("GPU")
+                            gpuMemory: qsTr("GPU memory")
                         }
+                        Repeater {
+                            model: backend.processes.length
+                            delegate: ProcessRow {
+                                required property int index
+                                readonly property var process: backend.processes[index] || ({})
+                                objectName: "process" + index
+                            selected: process.pid === win.selectedPid
+                            onPicked: win.inspect(process.pid)
+                                name: process.name || ""
+                                cpu: win.percent(process.cpu)
+                                memory: win.bytes(process.memory)
+                                gpu: process.gpuMemory > 0 ? win.percent(process.gpu) : "—"
+                                gpuMemory: process.gpuMemory > 0 ? win.bytes(process.gpuMemory) : "—"
+                            }
+                        }
+                    }
+
+                    Card {
+                        key: "ssd"
+                        half: true
+                        title: qsTr("SSD")
+                        headline: win.disk.volumeSize ? win.percent(100 * win.disk.volumeUsed / win.disk.volumeSize) : "—"
+                        headlineName: "diskUsed"
+
+                        Graph {
+                            values: backend.history.diskRead || []
+                            second: backend.history.diskWrite || []
+                            secondLine: win.gpuColor
+                            maximum: 0
+                        }
+                        Stat { swatch: win.cpuColor; name: qsTr("Reading"); value: qsTr("%1/s").arg(win.bytes(win.disk.readRate)) }
+                        Stat { swatch: win.gpuColor; name: qsTr("Writing"); value: qsTr("%1/s").arg(win.bytes(win.disk.writeRate)) }
+                        Stat { name: qsTr("Operations"); value: qsTr("%1/s").arg(win.number(win.disk.operations)) }
+                        Stat { name: qsTr("Busy"); value: win.percent(win.disk.busy) }
+                        Stat { name: qsTr("Disk pressure (10 s)"); value: win.disk.pressure === undefined ? "—" : win.number(win.disk.pressure, 1) + "%" }
+                        Stat { name: qsTr("Temperature"); value: win.degrees(win.disk.temperature) }
+                        Stat { name: qsTr("This Linux volume"); value: qsTr("%1 of %2").arg(win.bytes(win.disk.volumeUsed)).arg(win.bytes(win.disk.volumeSize)) }
+                        Meter {
+                            Layout.fillWidth: true
+                            total: win.disk.volumeSize || 1
+                            parts: [{ value: win.disk.volumeUsed || 0, color: win.cpuColor }]
+                        }
+                        Stat { name: qsTr("Available"); value: win.bytes(win.disk.volumeFree) }
+                        Stat { name: qsTr("Read since start-up"); value: win.bytes(win.disk.readTotal) }
+                        Stat { name: qsTr("Written since start-up"); value: win.bytes(win.disk.writtenTotal) }
+                        Stat { name: qsTr("Drive"); value: win.disk.model || "—" }
+                        Stat { name: qsTr("Whole drive"); value: win.bytes(win.disk.size) }
                     }
                 }
             }
-        }
 
         Label {
             id: status
@@ -347,8 +436,18 @@ ApplicationWindow {
             opacity: 0.7
             text: (backend.paused ? qsTr("Paused")
                                   : qsTr("Every %1 s").arg(win.number(backend.interval / 1000, backend.interval < 1000 ? 1 : 0)))
-                + "  ·  " + qsTr("Space pause  ·  ? shortcuts")
+                + "  ·  " + qsTr("Drag a title to move a panel  ·  Space pause  ·  ? shortcuts")
         }
+    }
+
+    ProcessPopup {
+        id: processPopup
+        format: win
+        anchors.centerIn: Overlay.overlay
+        // Zoomed with the rest, and scrolled if the window can't hold it.
+        width: Math.min(460, win.width / scale - 24)
+        height: Math.min(implicitHeight, win.height / scale - 24)
+        scale: Math.min(prefs.zoom, win.width / 484, win.height / (implicitHeight + 24))
     }
 
     Popup {
@@ -358,6 +457,11 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 24
+        // Zoomed with the rest, but never past the edges of the window.
+        readonly property real fit: Math.min(prefs.zoom, win.width / (implicitWidth + 16), win.height / (implicitHeight + 16))
+        enter: Transition {}
+        exit: Transition {}
+        scale: fit
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection
@@ -379,6 +483,13 @@ ApplicationWindow {
                     { keys: "M", action: qsTr("Sort processes by RAM") },
                     { keys: "G", action: qsTr("Sort processes by GPU") },
                     { keys: "V", action: qsTr("Sort processes by GPU memory") },
+                    { keys: "Ctrl +  −", action: qsTr("Make everything bigger or smaller") },
+                    { keys: "Ctrl 0", action: qsTr("Normal size") },
+                    { keys: "R", action: qsTr("Restore the panel order") },
+                    { keys: "J  K", action: qsTr("Pick a process") },
+                    { keys: "Enter", action: qsTr("Show the picked process") },
+                    { keys: "S", action: qsTr("Stop the shown process") },
+                    { keys: "K", action: qsTr("Kill the shown process") },
                     { keys: "↑  ↓", action: qsTr("Scroll") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
@@ -388,7 +499,7 @@ ApplicationWindow {
                     spacing: 24
 
                     Label {
-                        Layout.preferredWidth: 64
+                        Layout.preferredWidth: 80
                         text: modelData.keys
                         color: theme.accent
                         font.bold: true

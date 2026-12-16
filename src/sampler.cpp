@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QSet>
+#include <QStorageInfo>
 
 #include <algorithm>
 #include <unistd.h>
@@ -98,6 +99,7 @@ QVariantMap Sampler::sample(double seconds, bool withProcesses) {
     snapshot["swap"] = swap(seconds);
     snapshot["power"] = power();
     snapshot["neural"] = neural(seconds);
+    snapshot["disk"] = disk(seconds);
 
     QVariantList sensors;
     const QList<QPair<QString, QString>> wanted = {
@@ -339,6 +341,63 @@ QVariantMap Sampler::neural(double seconds) {
         return result;
     }
     return {{"present", false}};
+}
+
+// The internal SSD. Its wear and health need administrator rights, so they are
+// not here.
+QVariantMap Sampler::disk(double seconds) {
+    // Apple's controller also shows small firmware namespaces; the disk is the
+    // largest one.
+    const QString base = "sys/block/";
+    QString name;
+    quint64 sectors = 0;
+    for (const QString &entry : QDir(m_root + base).entryList({"nvme*"}, QDir::Dirs)) {
+        const quint64 size = read(base + entry + "/size").trimmed().toULongLong();
+        if (size > sectors) {
+            sectors = size;
+            name = entry;
+        }
+    }
+    const QList<QByteArray> stat = read(base + name + "/stat").simplified().split(' ');
+    if (name.isEmpty() || stat.size() < 10)
+        return {{"present", false}};
+
+    // The kernel counts these in 512-byte sectors, whatever the disk's own are.
+    const quint64 readSectors = stat[2].toULongLong(), written = stat[6].toULongLong();
+    const quint64 requests = stat[0].toULongLong() + stat[4].toULongLong(), busy = stat[9].toULongLong();
+    const bool rates = m_haveDisk && seconds > 0;
+    QVariantMap result{
+        {"present", true},
+        {"model", QString::fromUtf8(read(base + name + "/device/model").trimmed())},
+        {"size", sectors * 512.0},
+        {"readRate", rates ? since(readSectors, m_diskRead) * 512.0 / seconds : 0},
+        {"writeRate", rates ? since(written, m_diskWritten) * 512.0 / seconds : 0},
+        {"operations", rates ? since(requests, m_diskRequests) / seconds : 0},
+        {"busy", rates ? percent(since(busy, m_diskBusy), seconds * 1000) : 0},
+        {"readTotal", readSectors * 512.0},
+        {"writtenTotal", written * 512.0}};
+    m_diskRead = readSectors;
+    m_diskWritten = written;
+    m_diskRequests = requests;
+    m_diskBusy = busy;
+    m_haveDisk = true;
+
+    const QString hwmon = findHwmon("nvme");
+    const QByteArray temperature = hwmon.isEmpty() ? QByteArray() : read(hwmon + "temp1_input");
+    if (!temperature.isEmpty())
+        result["temperature"] = temperature.trimmed().toDouble() / 1000;
+
+    const QStorageInfo volume(m_root);
+    if (volume.isValid()) {
+        result["volumeSize"] = double(volume.bytesTotal());
+        result["volumeUsed"] = double(volume.bytesTotal() - volume.bytesFree());
+        result["volumeFree"] = double(volume.bytesAvailable());
+    }
+    const QByteArray pressure = read("proc/pressure/io");
+    const qsizetype at = pressure.indexOf("avg10=");
+    if (at >= 0)
+        result["pressure"] = pressure.mid(at + 6).split(' ').value(0).toDouble();
+    return result;
 }
 
 // Only this user's processes show what they hold on the GPU; the kernel keeps

@@ -39,6 +39,10 @@ public:
     void apply(const QVariantMap &snapshot);
 
     Q_INVOKABLE void togglePause();
+    // The last sample's row for a process, and everything else about it.
+    Q_INVOKABLE QVariantMap process(int pid) const;
+    Q_INVOKABLE QVariantMap processDetails(int pid) const;
+    Q_INVOKABLE QString endProcess(int pid, const QString &started, bool force) const;
     Q_INVOKABLE void faster() { step(-1); }
     Q_INVOKABLE void slower() { step(1); }
 
@@ -53,6 +57,7 @@ private:
     void step(int by);
     void remember(const QString &key, double value);
 
+    QString m_root;
     std::unique_ptr<Sampler> m_sampler;
     QThread m_thread;
     QObject m_worker;

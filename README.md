@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.1.0
+## ⬇️ Install version 0.2.0
 
 ```bash
 git clone <this repository> siliscope && cd siliscope
@@ -21,7 +21,12 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 | Power | Whole system, charger input, heatpipe, 3.8 V rail, GPU, battery flow, health, cycles |
 | Swap | Each swap device, zram compression, swap-in and swap-out rates |
 | Heat and Neural Engine | Temperatures, fans, Neural Engine busy time and jobs |
-| Processes | CPU, RAM, GPU time and GPU memory |
+| Processes | CPU, RAM, GPU time and GPU memory. Click one for its details, and to stop or kill it |
+| SSD | Read and write speed, operations, busy time, temperature, space on the Linux volume. Wear and health need administrator rights and are not shown |
+
+## Arranging it
+
+Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse wheel) makes everything bigger or smaller. Both are remembered in `~/.config/siliscope/siliscope.conf`.
 
 ## Keys
 
@@ -29,6 +34,11 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 | --- | --- |
 | Space | Pause or resume |
 | + / − | Sample faster or slower (0.5 to 5 s) |
+| Ctrl + / Ctrl − | Bigger or smaller |
+| Ctrl 0 | Normal size |
+| R | Restore the panel order |
+| J / K, then Enter | Pick a process and show its details |
+| S, K (in the details) | Stop (ask it to quit) or kill (force it), then Enter to confirm |
 | C, M, G, V | Sort processes by CPU, RAM, GPU, GPU memory |
 | ↑ / ↓ | Scroll |
 | ? | Show the shortcuts |

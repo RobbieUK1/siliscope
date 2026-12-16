@@ -13,7 +13,11 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <csignal>
+
 #include "backend.h"
+#include "prefs.h"
+#include "process.h"
 #include "sampler.h"
 #include "theme.h"
 #include "translator.h"
@@ -193,6 +197,11 @@ void machine(const QString &root, int step) {
         "POWER_SUPPLY_STATUS=Discharging\nPOWER_SUPPLY_POWER_NOW=-10000000\nPOWER_SUPPLY_ENERGY_NOW=50000000\n"
         "POWER_SUPPLY_ENERGY_FULL=80000000\nPOWER_SUPPLY_ENERGY_FULL_DESIGN=100000000\n");
     put(root, "sys/class/accel/accel0/device/ane_stats", "busy_ns " + QByteArray::number(500000000LL * step) + "\njobs " + n + "\n");
+    put(root, "sys/block/nvme0n1/size", "2000000\n");
+    put(root, "sys/block/nvme0n2/size", "8\n");
+    put(root, "sys/block/nvme0n1/stat", QByteArray::number(10 * step) + " 0 " + QByteArray::number(2048 * step)
+        + " 0 " + QByteArray::number(5 * step) + " 0 " + QByteArray::number(4096 * step) + " 0 0 "
+        + QByteArray::number(250 * step) + " 0\n");
     // Two processes sharing one GPU client: it counts once, for the older.
     for (int pid : {10, 11}) {
         const QString folder = QString("proc/%1/").arg(pid);
@@ -244,6 +253,13 @@ private slots:
         QCOMPARE(data["gpu"].toMap()["load"].toDouble(), 42.0);
         QCOMPARE(data["gpu"].toMap()["watts"].toDouble(), 1.5);
         QCOMPARE(data["neural"].toMap()["load"].toDouble(), 50.0);
+
+        const QVariantMap disk = data["disk"].toMap();
+        QCOMPARE(disk["size"].toDouble(), 2000000 * 512.0);
+        QCOMPARE(disk["readRate"].toDouble(), 1048576.0);
+        QCOMPARE(disk["writeRate"].toDouble(), 2097152.0);
+        QCOMPARE(disk["operations"].toDouble(), 15.0);
+        QCOMPARE(disk["busy"].toDouble(), 25.0);
 
         const QVariantMap power = data["power"].toMap();
         QCOMPARE(power["system"].toDouble(), 26.5);
@@ -297,6 +313,62 @@ private slots:
         backend.start();
         QTRY_COMPARE(backend.data()["gpu"].toMap()["load"].toDouble(), 42.0);
         QCOMPARE(backend.processes().size(), 2);
+    }
+
+    void prefsRememberTheArrangement() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("siliscope.conf");
+        {
+            Prefs prefs(path);
+            QCOMPARE(prefs.order(), Prefs::panels());
+            prefs.move("gpu", 0);
+            prefs.move("nonsense", 0);
+            prefs.zoomIn();
+            for (int i = 0; i < 40; ++i)
+                prefs.zoomIn();
+            QCOMPARE(prefs.zoom(), 2.5);
+            prefs.resetZoom();
+            prefs.zoomOut();
+        }
+        Prefs again(path);
+        QCOMPARE(again.order().first(), QString("gpu"));
+        QCOMPARE(again.zoom(), 0.9);
+        again.resetOrder();
+        QCOMPARE(again.order(), Prefs::panels());
+
+        QVERIFY(write(dir.filePath("old.conf"), "[General]\norder=swap, gone, swap\nzoom=9000\n"));
+        Prefs old(dir.filePath("old.conf"));
+        QCOMPARE(old.order().first(), QString("swap"));
+        QCOMPARE(old.order().size(), Prefs::panels().size());
+        QCOMPARE(old.zoom(), 2.5);
+    }
+
+    void processIsEndedOnlyWhileItIsTheSameOne() {
+        QProcess child;
+        child.start("sleep", {"30"});
+        QVERIFY(child.waitForStarted());
+        const int pid = int(child.processId());
+        const QVariantMap info = Process::details("/", pid);
+        QCOMPARE(info["name"].toString(), QString("sleep"));
+        QVERIFY(info["command"].toString().endsWith("sleep 30"));
+        QVERIFY(info["own"].toBool());
+        QVERIFY(info["memory"].toDouble() > 0);
+
+        const QString started = info["started"].toString();
+        int sent = 0;
+        const Process::Signal record = [&](int, int signal) { sent = signal; return 0; };
+        QCOMPARE(Process::end("/", pid, "1", true, record), QString("gone"));
+        QCOMPARE(Process::end("/", 1, started, true, record), QString("denied"));
+        QCOMPARE(Process::end("/", -1, started, true, record), QString("denied"));
+        QCOMPARE(sent, 0);
+        QCOMPARE(Process::end("/", pid, started, true, record), QString());
+        QCOMPARE(sent, int(SIGKILL));
+
+        // For real: asked to quit, it does.
+        QCOMPARE(Process::end("/", pid, started, false), QString());
+        QVERIFY(child.waitForFinished());
+        QCOMPARE(child.exitStatus(), QProcess::CrashExit);
+        QVERIFY(Process::details("/", pid).isEmpty());
     }
 
     void themeFallsBack() {
@@ -496,6 +568,8 @@ private slots:
         Sampler sampler(dir.path());
         Backend backend(dir.path());
 
+        Prefs prefs(dir.filePath("siliscope.conf"));
+
         QQmlApplicationEngine engine;
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
@@ -505,6 +579,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("prefs", &prefs);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -532,6 +607,85 @@ private slots:
         QCOMPARE(backend.interval(), 1000);
         QTest::keyClick(window, Qt::Key_M);
         QCOMPARE(backend.sortKey(), QString("memory"));
+
+        // Drag the GPU panel by its title onto the CPU panel.
+        auto *gpu = item(window->contentItem(), "panel-gpu");
+        auto *cpu = item(window->contentItem(), "panel-cpu");
+        QVERIFY(gpu && cpu);
+        QTRY_VERIFY(gpu->x() > cpu->x() || gpu->y() > cpu->y());
+        const QPoint from = gpu->mapToScene(QPointF(40, 20)).toPoint();
+        const QPoint to = cpu->mapToScene(QPointF(40, 20)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 10; ++i)
+            QTest::mouseMove(window, from + (to - from) * i / 10);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, to);
+        QCOMPARE(prefs.order().first(), QString("gpu"));
+        QTRY_COMPARE(gpu->position(), QPointF(0, 0));
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(prefs.order(), Prefs::panels());
+
+        // Processes and the SSD share the last row, half each.
+        window->resize(1280, 900);
+        auto *processes = item(window->contentItem(), "panel-processes");
+        auto *ssd = item(window->contentItem(), "panel-ssd");
+        auto *board = item(window->contentItem(), "board");
+        QVERIFY(processes && ssd && board);
+        QTRY_COMPARE(processes->width(), (board->width() - 12) / 2);
+        QTRY_COMPARE(ssd->width(), processes->width());
+        QCOMPARE(ssd->y(), processes->y());
+
+        auto *zoomed = item(window->contentItem(), "zoomed");
+        QVERIFY(zoomed);
+        QTest::keyClick(window, Qt::Key_Plus, Qt::ControlModifier);
+        QCOMPARE(prefs.zoom(), 1.1);
+        QCOMPARE(zoomed->scale(), 1.1);
+        QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
+        QCOMPARE(prefs.zoom(), 0.9);
+        // The plain keys still change the sampling speed, not the size.
+        QCOMPARE(backend.interval(), 1000);
+        QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
+        QCOMPARE(prefs.zoom(), 1.0);
+
+        // Picking a process shows it; ending it asks first, and Escape is "no".
+        auto *popup = window->findChild<QObject *>("processPopup");
+        QVERIFY(popup);
+        QTest::keyClick(window, Qt::Key_J);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QCOMPARE(popup->property("pid").toInt(), backend.processes()[0].toMap()["pid"].toInt());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+
+        // Through the popup itself, on a process of the test's own. Escape
+        // leaves it running; S then Enter ends it.
+        QProcess child;
+        child.start("sleep", {"30"});
+        QVERIFY(child.waitForStarted());
+        const int pid = int(child.processId());
+        const QDir real("/");
+        Backend live(real.path());
+        engine.rootContext()->setContextProperty("backend", &live);
+        const auto show = [&] {
+            QMetaObject::invokeMethod(popup, "show", Q_ARG(QVariant, pid));
+            QTRY_VERIFY(popup->property("opened").toBool());
+        };
+        show();
+        QTest::keyClick(window, Qt::Key_S);
+        QCOMPARE(popup->property("asking").toString(), QString("stop"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QCOMPARE(child.state(), QProcess::Running);
+        show();
+        // Enter alone does nothing: there is no question yet.
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(child.state(), QProcess::Running);
+        QTest::keyClick(window, Qt::Key_S);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(child.waitForFinished());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        engine.rootContext()->setContextProperty("backend", &backend);
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
