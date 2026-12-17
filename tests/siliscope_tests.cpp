@@ -17,6 +17,10 @@
 
 #include <csignal>
 
+extern "C" {
+#include <sys/pidfd.h>
+}
+
 #include "alerts.h"
 #include "backend.h"
 #include "desktop.h"
@@ -565,6 +569,20 @@ private slots:
         QCOMPARE(sent, 0);
         QCOMPARE(Process::end("/", pid, started, true, record), QString());
         QCOMPARE(sent, int(SIGKILL));
+
+        // A process that ends after it was checked is gone, and the signal
+        // can't reach whatever has its number next.
+        QProcess brief;
+        brief.start("sleep", {"60"});
+        QVERIFY(brief.waitForStarted());
+        const int briefPid = int(brief.processId());
+        const Process::Signal late = [&](int handle, int signal) {
+            brief.kill();
+            brief.waitForFinished();
+            return pidfd_send_signal(handle, signal, nullptr, 0);
+        };
+        QCOMPARE(Process::end("/", briefPid, Process::details("/", briefPid)["started"].toString(), true, late),
+                 QString("gone"));
 
         // For real: asked to quit, it does.
         QCOMPARE(Process::end("/", pid, started, false), QString());

@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.10.0
+## ⬇️ Install version 0.10.1
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland

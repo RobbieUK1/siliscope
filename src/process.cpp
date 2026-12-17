@@ -3,11 +3,17 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QScopeGuard>
 
 #include <cerrno>
 #include <csignal>
 #include <pwd.h>
 #include <unistd.h>
+
+// glibc's header has no C++ guard of its own.
+extern "C" {
+#include <sys/pidfd.h>
+}
 
 namespace {
 
@@ -96,12 +102,19 @@ QString Process::end(const QString &root, int pid, const QString &started, bool 
     // 0 and below mean whole groups to kill(), and 1 is the system itself.
     if (pid <= 1)
         return "denied";
+    // Held before the check, so both are about the same process. One that still
+    // has the start time the user saw had this number when the handle was
+    // opened; if it ends now and the number is reused, the signal goes nowhere.
+    const int handle = pidfd_open(pid, 0);
+    if (handle < 0)
+        return errno == ESRCH ? "gone" : "denied";
+    const auto close = qScopeGuard([handle] { ::close(handle); });
     const QList<QByteArray> fields =
         statFields(read(QDir(root).filePath(QString("proc/%1/stat").arg(pid))));
     if (fields.size() < 20 || QString::fromLatin1(fields[19]) != started)
         return "gone";
     const int signal = force ? SIGKILL : SIGTERM;
-    const int failed = send ? send(pid, signal) : ::kill(pid, signal);
+    const int failed = send ? send(handle, signal) : pidfd_send_signal(handle, signal, nullptr, 0);
     if (!failed)
         return "";
     return errno == ESRCH ? "gone" : "denied";
