@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.6.0
+## ⬇️ Install version 0.7.0
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
@@ -17,9 +17,9 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 
 | Panel | Figures |
 | --- | --- |
-| CPU | Total and per-core load, each cluster's clock and hottest sensor, load average |
+| CPU | Total load, a square for each core coloured by its own load, each cluster's clock and temperature, load average |
 | Unified memory | RAM split between the CPU side, GPU buffers, reclaimable cache and free; memory pressure |
-| GPU | Load, requested clock, performance state, power, temperature, memory held and its limits |
+| GPU | Load, also as a share of the cores, requested clock, performance state, power, temperature, memory held and its limits |
 | Power | Whole system, charger input, heatpipe, 3.8 V rail, GPU, battery flow, health, cycles |
 | Swap | Each swap device, zram compression, swap-in and swap-out rates |
 | Heat and Neural Engine | Temperatures, fans, Neural Engine busy time and jobs |
@@ -69,6 +69,7 @@ Everything is read from `/proc` and `/sys` without root. The sensors are those o
 
 - There is no separate CPU power figure: Linux does not report one on this hardware.
 - CPU and GPU clocks are the speed asked for, not a measurement. GPU load is what the driver reports, and reads about 10% when nearly idle.
+- The driver gives one load for the whole GPU, not one per core. The GPU's squares show how many cores' worth of work that is; which squares are lit has no meaning.
 - Temperatures show the middle sensor of each group, with the hottest beside it.
 - GPU use per process is shown only for your own processes, is approximate and tends to read low.
 - GPU watts and Neural Engine activity are unverified.

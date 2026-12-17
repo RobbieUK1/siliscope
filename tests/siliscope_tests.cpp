@@ -5,6 +5,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -716,6 +717,45 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void gpuCoresLightUpInProportion() {
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("theme", &theme);
+        QQmlComponent component(&engine, QUrl("qrc:/GpuCores.qml"));
+        // A 24-core and a 32-core M1 Max, an M1, and an Ultra of 80 cores.
+        for (const QVariantList &clusters : {QVariantList{6, 6, 6, 6}, QVariantList{8, 8, 8, 8}, QVariantList{8},
+                                            QVariantList{10, 10, 10, 10, 10, 10, 10, 10}, QVariantList{7, 5}}) {
+            QScopedPointer<QObject> made(component.createWithInitialProperties(
+                {{"clusters", clusters}, {"load", 50}, {"width", 360}}));
+            auto *meter = qobject_cast<QQuickItem *>(made.data());
+            QVERIFY2(meter, qPrintable(component.errorString()));
+            int cores = 0;
+            for (const QVariant &count : clusters)
+                cores += count.toInt();
+            const auto lit = [&] {
+                int squares = 0, on = 0;
+                for (int c = 0; c < clusters.size(); ++c) {
+                    auto *cluster = item(meter, QString("cluster%1").arg(c));
+                    for (int i = 0; cluster && i < clusters[c].toInt(); ++i) {
+                        auto *core = item(cluster, QString("core%1").arg(i));
+                        squares += core != nullptr;
+                        on += core && core->property("load").toDouble() == 100;
+                    }
+                }
+                return squares == cores ? on : -1;
+            };
+            QCOMPARE(lit(), cores / 2);
+            meter->setProperty("load", 0);
+            QCOMPARE(lit(), 0);
+            // The driver's figure can run past 100.
+            meter->setProperty("load", 130);
+            QCOMPARE(lit(), cores);
+            // It fits the panel.
+            QVERIFY(meter->childrenRect().width() <= 360);
+        }
+    }
+
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
@@ -755,6 +795,17 @@ private slots:
         QCOMPARE(gpuLoad->property("text").toString(), QString("42%"));
         QCOMPARE(item(window->contentItem(), "systemPower")->property("text").toString(), QString("26.5 W"));
         QTRY_VERIFY(item(window->contentItem(), "process1"));
+
+        // Each CPU core's square carries its own load; with no core layout to
+        // go by, the GPU's squares stay away.
+        machine(dir.path(), 1);
+        backend.apply(sampler.sample(1));
+        auto *efficiency = item(window->contentItem(), "cpuCores0");
+        auto *performance = item(window->contentItem(), "cpuCores1");
+        QVERIFY(efficiency && performance);
+        QCOMPARE(item(efficiency, "core0")->property("load").toDouble(), 25.0);
+        QCOMPARE(item(performance, "core0")->property("load").toDouble(), 0.0);
+        QVERIFY(!item(window->contentItem(), "cluster0"));
 
         auto *status = item(window->contentItem(), "status");
         QTest::keyClick(window, Qt::Key_Space);

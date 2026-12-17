@@ -65,9 +65,14 @@ void askGpu(const QString &root, QVariantMap &gpu) {
         request.size = sizeof params;
         if (ioctl(fd, DRM_IOCTL_ASAHI_GET_PARAMS, &request) == 0) {
             int cores = 0;
-            for (quint32 i = 0; i < std::min<quint32>(params.num_clusters_total, DRM_ASAHI_MAX_CLUSTERS); ++i)
-                cores += qPopulationCount(quint64(params.core_masks[i]));
+            QVariantList clusterCores;
+            for (quint32 i = 0; i < std::min<quint32>(params.num_clusters_total, DRM_ASAHI_MAX_CLUSTERS); ++i) {
+                const int count = int(qPopulationCount(quint64(params.core_masks[i])));
+                clusterCores << count;
+                cores += count;
+            }
             gpu["cores"] = cores;
+            gpu["clusterCores"] = clusterCores;
             gpu["clusters"] = params.num_clusters_total;
             gpu["maxMhz"] = params.max_frequency_khz / 1000.0;
         }

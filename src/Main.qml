@@ -299,26 +299,13 @@ ApplicationWindow {
                                     name: win.clusterName(cluster)
                                     value: qsTr("%1 MHz").arg(win.number(cluster.mhz)) + "  ·  " + win.temperatures(cluster.temperature, cluster.peakTemperature)
                                 }
-                                RowLayout {
+                                CoreSquares {
+                                    objectName: "cpuCores" + index
                                     Layout.fillWidth: true
-                                    spacing: 3
-                                    Repeater {
-                                        model: cluster.cores.length
-                                        delegate: Rectangle {
-                                            required property int index
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: 1
-                                            implicitHeight: 28
-                                            color: Qt.alpha(theme.foreground, 0.12)
-                                            radius: Math.min(2, theme.radius)
-                                            Rectangle {
-                                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                                                height: parent.height * (cluster.cores[index] || 0) / 100
-                                                color: win.cpuColor
-                                                radius: parent.radius
-                                            }
-                                        }
-                                    }
+                                    columns: Math.max(1, Math.floor((width + spacing) / (cell + spacing)))
+                                    loads: cluster.cores
+                                    line: win.cpuColor
+                                    figures: true
                                 }
                             }
                         }
@@ -379,6 +366,27 @@ ApplicationWindow {
                             text: qsTr("No Apple GPU statistics on this kernel")
                         }
                         Graph { values: backend.history.gpu || []; line: win.gpuColor }
+                        GpuCores {
+                            id: gpuCores
+                            visible: cores > 0 && win.gpu.present === true
+                            Layout.fillWidth: true
+                            clusters: win.hardware.gpu.clusterCores || []
+                            load: win.gpu.load || 0
+                            line: win.gpuColor
+                        }
+                        Stat {
+                            visible: gpuCores.visible
+                            name: qsTr("Load as a share of the cores")
+                            value: "≈ " + qsTr("%1 of %2").arg(win.number(gpuCores.lit)).arg(win.number(gpuCores.cores))
+                        }
+                        Label {
+                            visible: gpuCores.visible
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            opacity: 0.55
+                            font.pixelSize: 12
+                            text: qsTr("The driver gives one load for the whole GPU, so which squares are lit has no meaning.")
+                        }
                         Stat { name: qsTr("Requested clock"); value: qsTr("%1 MHz").arg(win.number(win.gpu.mhz)) }
                         Stat { name: qsTr("Performance state"); value: win.number(win.gpu.pstate) }
                         Stat { name: qsTr("Power"); value: win.watts(win.gpu.watts) }

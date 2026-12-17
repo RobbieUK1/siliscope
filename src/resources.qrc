@@ -9,6 +9,8 @@
         <file alias="Card.qml">Card.qml</file>
         <file alias="Stat.qml">Stat.qml</file>
         <file alias="Meter.qml">Meter.qml</file>
+        <file alias="CoreSquares.qml">CoreSquares.qml</file>
+        <file alias="GpuCores.qml">GpuCores.qml</file>
         <file alias="Graph.qml">Graph.qml</file>
         <file alias="ProcessRow.qml">ProcessRow.qml</file>
         <file alias="siliscope.svg">../share/siliscope.svg</file>
