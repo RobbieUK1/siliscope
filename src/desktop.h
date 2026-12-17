@@ -31,7 +31,7 @@ public:
     void setTogether(bool on);
     bool barInstalled() const;
 
-    // The bar's cog reaches a running Siliscope over the session bus.
+    // The bar's Settings entry reaches a running Siliscope over the session bus.
     static constexpr const char *Service = "io.github.RobbieUK1.siliscope";
     bool listen();
     static bool askForSettings();

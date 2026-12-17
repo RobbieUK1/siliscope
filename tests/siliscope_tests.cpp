@@ -985,7 +985,7 @@ private slots:
         QTRY_VERIFY(settings->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());
-        // As the bar's cog asks for it.
+        // As the bar's Settings entry asks for it.
         desktop.showSettings();
         QTRY_VERIFY(settings->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);

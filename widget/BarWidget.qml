@@ -409,12 +409,6 @@ BarWidget {
           spacing: Style.space(4)
 
           Button {
-            text: "\uf013"
-            tooltipText: strings.t("menu.settings")
-            foreground: Commons.Color.popups.text
-            onClicked: root.openSettings()
-          }
-          Button {
             text: "\uf08d"
             tooltipText: graph.pinned ? strings.t("graph.unpin") : strings.t("graph.pin")
             selected: graph.pinned

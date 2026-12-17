@@ -41,7 +41,7 @@ static int watch(int argc, char *argv[]) {
 int main(int argc, char *argv[]) {
     if (argc > 1 && qstrcmp(argv[1], "--watch") == 0)
         return watch(argc, argv);
-    // The bar's cog: opens the settings of a Siliscope that is running.
+    // The bar's Settings entry: opens the settings of a Siliscope that is running.
     if (argc > 1 && qstrcmp(argv[1], "--ask-settings") == 0) {
         QCoreApplication app(argc, argv);
         return Desktop::askForSettings() ? 0 : 1;
