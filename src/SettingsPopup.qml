@@ -134,6 +134,16 @@ FitPopup {
                 }
             }
         }
+        CheckBox {
+            objectName: "together"
+            enabled: desktop.barInstalled && desktop.barFigures.indexOf("netDown") >= 0 && desktop.barFigures.indexOf("netUp") >= 0
+            text: qsTr("Keep download and upload together")
+            checked: desktop.together
+            onToggled: {
+                desktop.together = checked
+                checked = Qt.binding(() => desktop.together)
+            }
+        }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap

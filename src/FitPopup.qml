@@ -35,7 +35,13 @@ Popup {
         contentHeight: column.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         // Shown whenever there is more below, so it isn't missed.
+        // It sits in the padding, clear of what it scrolls.
         ScrollBar.vertical: ScrollBar {
+            parent: flick.parent
+            x: flick.x + flick.width + 5
+            y: flick.y
+            width: 10
+            height: flick.height
             policy: flick.contentHeight > flick.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
         }
 

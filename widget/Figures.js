@@ -20,6 +20,17 @@ function toggled(figures, name) {
   return figures.length > 1 ? figures.filter(function(other) { return other !== name }) : figures
 }
 
+// The figures as the bar groups them. Download and upload become one group,
+// where the first of them was, if they are to be kept together.
+function groups(figures, together) {
+  var pair = ["netDown", "netUp"]
+  if (!together || !pair.every(function(name) { return figures.indexOf(name) >= 0 }))
+    return figures.map(function(name) { return [name] })
+  var both = figures.filter(function(name) { return pair.indexOf(name) >= 0 })
+  return figures.filter(function(name) { return name !== both[1] })
+    .map(function(name) { return name === both[0] ? both : [name] })
+}
+
 function isRate(name) { return ["netDown", "netUp", "diskRead", "diskWrite"].indexOf(name) >= 0 }
 
 // The unit a rate reads best in, changing at 1000 so it never needs four digits.

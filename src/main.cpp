@@ -41,9 +41,14 @@ static int watch(int argc, char *argv[]) {
 int main(int argc, char *argv[]) {
     if (argc > 1 && qstrcmp(argv[1], "--watch") == 0)
         return watch(argc, argv);
+    // The bar's cog: opens the settings of a Siliscope that is running.
+    if (argc > 1 && qstrcmp(argv[1], "--ask-settings") == 0) {
+        QCoreApplication app(argc, argv);
+        return Desktop::askForSettings() ? 0 : 1;
+    }
     QGuiApplication app(argc, argv);
     app.setApplicationName("siliscope");
-    app.setApplicationVersion("0.8.0");
+    app.setApplicationVersion("0.9.0");
 
     // Matches the window to siliscope.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -80,6 +85,9 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    desktop.listen();
+    if (app.arguments().contains("--settings"))
+        desktop.showSettings();
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

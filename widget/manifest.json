@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "robbie.siliscope",
   "name": "Siliscope",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": "robbie",
   "license": "MIT",
   "description": "CPU, GPU, temperature, memory, watts, network and SSD figures in the bar, in any combination; click for a ten-minute graph",
@@ -14,9 +14,10 @@
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right",
-    "defaults": { "show": "cpu", "unit": "C" },
+    "defaults": { "show": "cpu", "together": true, "unit": "C" },
     "schema": [
       { "key": "show", "type": "string", "label": "Figures, separated by commas: cpu, temperature, gpu, memory, power, netDown, netUp, diskRead, diskWrite", "defaultValue": "cpu" },
+      { "key": "together", "type": "boolean", "label": "Keep download and upload together", "defaultValue": true },
       { "key": "unit", "type": "enum", "label": "Temperature unit", "options": ["C", "F"], "defaultValue": "C" }
     ]
   }

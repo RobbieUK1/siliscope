@@ -440,6 +440,13 @@ private slots:
                     R"({"bar":{"layout":{"right":[{"id":"robbie.siliscope","show":"diskRead, bogus,cpu,cpu"}]}}})"));
         desktop.readBarFigures();
         QCOMPARE(desktop.barFigures(), (QStringList{"diskRead", "cpu"}));
+        QVERIFY(desktop.together());
+        desktop.setTogether(false);
+        QCOMPARE(ran.last(), (QStringList{"omarchy", "bar", "set", "robbie.siliscope", "together", "false", "--json"}));
+        QVERIFY(put(dir.path(), "omarchy/shell.json",
+                    R"({"bar":{"layout":{"right":[{"id":"robbie.siliscope","show":"diskRead,cpu","together":true}]}}})"));
+        desktop.readBarFigures();
+        QVERIFY(desktop.together());
 
         QVERIFY(desktop.onBar());
         desktop.setOnBar(false);
@@ -746,6 +753,9 @@ private slots:
         QCOMPARE(run("F.toggled(['cpu'], 'gpu')"), QString(R"(["cpu","gpu"])"));
         QCOMPARE(run("F.toggled(['cpu', 'gpu'], 'cpu')"), QString(R"(["gpu"])"));
         QCOMPARE(run("F.toggled(['cpu'], 'cpu')"), QString(R"(["cpu"])"));
+        QCOMPARE(run("F.groups(['netUp', 'cpu', 'netDown', 'gpu'], true)"), QString(R"([["netUp","netDown"],["cpu"],["gpu"]])"));
+        QCOMPARE(run("F.groups(['netUp', 'cpu', 'netDown'], false)"), QString(R"([["netUp"],["cpu"],["netDown"]])"));
+        QCOMPARE(run("F.groups(['cpu', 'netUp'], true)"), QString(R"([["cpu"],["netUp"]])"));
         QCOMPARE(run("F.rateUnit(0)"), QString(R"({"letter":"K","size":1024,"decimals":0})"));
         QCOMPARE(run("F.rateUnit(1020 * 1024).letter"), QString(R"("M")"));
         QCOMPARE(run("F.rateUnit(340 * 1048576)"), QString(R"({"letter":"M","size":1048576,"decimals":0})"));
@@ -972,6 +982,11 @@ private slots:
         auto *settings = window->findChild<QObject *>("settings");
         QVERIFY(settings);
         QTest::keyClick(window, ',');
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        // As the bar's cog asks for it.
+        desktop.showSettings();
         QTRY_VERIFY(settings->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());

@@ -385,7 +385,7 @@ ApplicationWindow {
                             wrapMode: Text.Wrap
                             opacity: 0.55
                             font.pixelSize: 12
-                            text: qsTr("The driver gives one load for the whole GPU, so which squares are lit has no meaning.")
+                            text: qsTr("The driver gives one load for the whole GPU, so which squares are lit has no meaning at present. Hopefully the driver will be updated soon.")
                         }
                         Stat { name: qsTr("Requested clock"); value: qsTr("%1 MHz").arg(win.number(win.gpu.mhz)) }
                         Stat { name: qsTr("Performance state"); value: win.number(win.gpu.pstate) }
@@ -695,6 +695,10 @@ ApplicationWindow {
         id: settings
         rightToLeft: win.rightToLeft
         onOpened: search.focus = false
+    }
+    Connections {
+        target: desktop
+        function onSettingsWanted() { settings.open() }
     }
 
     ProcessPopup {

@@ -15,6 +15,8 @@ BarWidget {
 
   readonly property string show: String(setting("show", "cpu"))
   readonly property var figures: Figures.chosen(show)
+  readonly property bool together: String(setting("together", true)) !== "false"
+  readonly property var groups: Figures.groups(figures, together)
   // What the menu has been set to, saved once the clicking stops.
   property var wanted: figures
   onFiguresChanged: Qt.callLater(restart)
@@ -116,7 +118,13 @@ BarWidget {
   function openApp() {
     popupOpen = false
     graphOpen = false
-    root.bar.run("omarchy-launch-or-focus siliscope \"$HOME/.local/bin/siliscope\"")
+    root.bar.run("omarchy-launch-or-focus '^siliscope$' \"$HOME/.local/bin/siliscope\"")
+  }
+  // A running Siliscope is asked to show its settings, then brought forward.
+  function openSettings() {
+    popupOpen = false
+    graphOpen = false
+    root.bar.run("\"$HOME/.local/bin/siliscope\" --ask-settings; omarchy-launch-or-focus '^siliscope$' \"$HOME/.local/bin/siliscope --settings\"")
   }
   // The shell saves the choice and hands it back as this widget's setting.
   function toggle(figure) {
@@ -300,29 +308,52 @@ BarWidget {
     // Centres the digits rather than the line box, as the bar's own labels do.
     anchors.verticalCenterOffset: root.vertical ? 0
       : (metrics.descent - metrics.ascent + metrics.tightBoundingRect("0").height) / 2
-    columns: root.vertical ? 1 : Math.max(1, root.figures.length)
+    columns: root.vertical ? 1 : Math.max(1, root.groups.length)
     columnSpacing: Style.space(10)
     rowSpacing: Style.space(6)
     horizontalItemAlignment: Grid.AlignHCenter
     scale: button.pressScale
 
     Repeater {
-      model: root.figures
-      delegate: Grid {
-        id: cell
-        required property string modelData
-        columns: root.vertical ? 1 : 2
-        columnSpacing: Style.space(4)
-        horizontalItemAlignment: root.vertical ? Grid.AlignHCenter : Grid.AlignLeft
-        BarText {
-          visible: text !== ""
-          opacity: 0.6
-          text: root.tag(cell.modelData)
+      model: root.groups
+      delegate: Item {
+        id: group
+        required property var modelData
+        readonly property bool paired: modelData.length > 1
+        // A pair keeps its spare room after both, not between them.
+        width: paired && !root.vertical ? Math.max(parts.implicitWidth, spare.advanceWidth) : parts.implicitWidth
+        height: parts.implicitHeight
+        TextMetrics {
+          id: spare
+          font: metrics.font
+          text: "↓ 88K ↑ 88K"
         }
-        BarText {
-          width: root.vertical ? implicitWidth : Math.max(implicitWidth, metrics.advanceWidth(root.widest(cell.modelData)))
-          color: cell.modelData === "temperature" && root.valueOf("temperature") > 95 ? button.activeColor : button.foreground
-          text: root.format(cell.modelData, root.valueOf(cell.modelData))
+        Grid {
+          id: parts
+          columns: root.vertical ? 1 : group.modelData.length
+          columnSpacing: Style.space(6)
+          horizontalItemAlignment: Grid.AlignHCenter
+          Repeater {
+            model: group.modelData
+            delegate: Grid {
+              id: cell
+              required property string modelData
+              columns: root.vertical ? 1 : 2
+              columnSpacing: Style.space(group.paired ? 2 : 4)
+              horizontalItemAlignment: root.vertical ? Grid.AlignHCenter : Grid.AlignLeft
+              BarText {
+                visible: text !== ""
+                opacity: 0.6
+                text: root.tag(cell.modelData)
+              }
+              BarText {
+                width: root.vertical || group.paired ? implicitWidth
+                  : Math.max(implicitWidth, metrics.advanceWidth(root.widest(cell.modelData)))
+                color: cell.modelData === "temperature" && root.valueOf("temperature") > 95 ? button.activeColor : button.foreground
+                text: root.format(cell.modelData, root.valueOf(cell.modelData))
+              }
+            }
+          }
         }
       }
     }
@@ -377,6 +408,12 @@ BarWidget {
           anchors.verticalCenter: parent.verticalCenter
           spacing: Style.space(4)
 
+          Button {
+            text: "\uf013"
+            tooltipText: strings.t("menu.settings")
+            foreground: Commons.Color.popups.text
+            onClicked: root.openSettings()
+          }
           Button {
             text: "\uf08d"
             tooltipText: graph.pinned ? strings.t("graph.unpin") : strings.t("graph.pin")
@@ -549,6 +586,13 @@ BarWidget {
         }
       }
       Rectangle { width: parent.width; height: 1; color: Commons.Color.popups.text; opacity: 0.2 }
+      Choice {
+        visible: root.wanted.indexOf("netDown") >= 0 && root.wanted.indexOf("netUp") >= 0
+        iconText: root.together ? "\udb80\udd32" : "\udb80\udd31"
+        text: strings.t("menu.together")
+        onClicked: root.bar.run("omarchy bar set robbie.siliscope together " + !root.together + " --json")
+      }
+      Choice { iconText: "\uf013"; text: strings.t("menu.settings"); onClicked: root.openSettings() }
       Choice { text: strings.t("menu.open"); onClicked: root.openApp() }
       Choice { text: strings.t("menu.remove"); onClicked: root.remove() }
     }

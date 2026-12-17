@@ -11,6 +11,8 @@
   "menu.netUp": "Upload",
   "menu.diskRead": "SSD read",
   "menu.diskWrite": "SSD write",
+  "menu.together": "Keep ↓ ↑ together",
+  "menu.settings": "Settings",
   "menu.open": "Open Siliscope",
   "menu.remove": "Remove from the bar",
   "graph.ago": "−10 min",

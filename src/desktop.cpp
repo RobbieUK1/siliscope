@@ -1,6 +1,8 @@
 #include "desktop.h"
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -73,8 +75,10 @@ void Desktop::readBarFigures() {
     QStringList figures = figuresIn(entry.value("show").toString());
     if (figures.isEmpty())
         figures << "cpu";
-    if (figures != m_figures || m_onBar == entry.isEmpty()) {
+    const bool together = entry.value("together").toVariant().toString() != "false";
+    if (figures != m_figures || together != m_together || m_onBar == entry.isEmpty()) {
         m_figures = figures;
+        m_together = together;
         m_onBar = !entry.isEmpty();
         emit barFiguresChanged();
     }
@@ -89,6 +93,25 @@ void Desktop::showInBar(const QString &figure, bool on) {
         m_figures.removeAll(figure);
     m_save.start();
     emit barFiguresChanged();
+}
+
+void Desktop::setTogether(bool on) {
+    if (on == m_together)
+        return;
+    m_together = on;
+    m_run("omarchy", {"bar", "set", Widget, "together", on ? "true" : "false", "--json"});
+    emit barFiguresChanged();
+}
+
+bool Desktop::listen() {
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    return bus.registerObject("/", this, QDBusConnection::ExportScriptableSlots) && bus.registerService(Service);
+}
+
+bool Desktop::askForSettings() {
+    auto call = QDBusMessage::createMethodCall(Service, "/", Service, "showSettings");
+    call.setAutoStartService(false);
+    return QDBusConnection::sessionBus().call(call, QDBus::Block, 2000).type() == QDBusMessage::ReplyMessage;
 }
 
 void Desktop::setOnBar(bool on) {

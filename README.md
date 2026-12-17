@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.8.0
+## ⬇️ Install version 0.9.0
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
@@ -37,7 +37,7 @@ Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse whe
 
 - **Warnings:** a notification when memory pressure, chip temperature or free disk space crosses your limit. Turn on "Keep watching when Siliscope is closed" to run `siliscope --watch` as a systemd user service.
 - **History:** graphs cover 2 minutes, 15 minutes or 1 hour (`H`). `E` saves what is kept, up to the last hour, as a CSV file in Downloads. History starts afresh each launch.
-- **Bar widget:** shows any mix of CPU load, CPU temperature (middle core sensor, hottest in the tooltip), GPU load, memory in use, system watts, download (↓), upload (↑), SSD read (R) and SSD write (W), in the order you tick them. Speeds are in KiB, MiB or GiB a second, shortened to K, M or G. Tick them in its right-click menu or in Siliscope's settings (`,`). Click it for a graph of the last ten minutes, with a button for each figure shown (pin it, drag it by its header, switch °C/°F), with a button to open Siliscope; right-click it to change the figures or remove it from the bar. Siliscope's settings put it back.
+- **Bar widget:** shows any mix of CPU load, CPU temperature (middle core sensor, hottest in the tooltip), GPU load, memory in use, system watts, download (↓), upload (↑), SSD read (R) and SSD write (W), in the order you tick them. Download and upload sit side by side unless you turn that off. Speeds are in KiB, MiB or GiB a second, shortened to K, M or G. Tick them in its right-click menu or in Siliscope's settings (`,`). Click it for a graph of the last ten minutes, with a button for each figure shown (pin it, drag it by its header, switch °C/°F), with a cog for Siliscope's settings and a button to open Siliscope; right-click it to change the figures or remove it from the bar. Siliscope's settings put it back.
 
 ## Keys
 
@@ -69,7 +69,7 @@ Everything is read from `/proc` and `/sys` without root. The sensors are those o
 
 - There is no separate CPU power figure: Linux does not report one on this hardware.
 - CPU and GPU clocks are the speed asked for, not a measurement. GPU load is what the driver reports, and reads about 10% when nearly idle.
-- The driver gives one load for the whole GPU, not one per core. The GPU's squares show how many cores' worth of work that is; which squares are lit has no meaning.
+- The driver gives one load for the whole GPU, not one per core. The GPU's squares show how many cores' worth of work that is; which squares are lit has no meaning at present.
 - Temperatures show the middle sensor of each group, with the hottest beside it. The "die, hottest point" reading is a single figure from the chip's own sensor controller; on an M1 Max it matches the hottest core sensor.
 - GPU use per process is shown only for your own processes, is approximate and tends to read low.
 - GPU watts and Neural Engine activity are unverified.
