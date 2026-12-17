@@ -85,7 +85,7 @@ ApplicationWindow {
             + (cluster.efficiency || cluster.index === 0 ? "" : " " + number(cluster.index + 1))
     }
     function sensorName(id) {
-        return { soc: qsTr("Chip"), gpu: qsTr("Graphics"), nand: qsTr("Storage"), battery: qsTr("Battery"),
+        return { soc: qsTr("%1 die, hottest point").arg((hardware.chip.name || "SoC").replace("Apple ", "")), gpu: qsTr("Graphics"), nand: qsTr("Storage"), battery: qsTr("Battery"),
                  charger: qsTr("Charger"), wifi: qsTr("Wi-Fi") }[id] || id
     }
     function batteryStatus(status) {

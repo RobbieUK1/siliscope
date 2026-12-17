@@ -9,7 +9,7 @@ FitPopup {
     objectName: "settings"
     property bool rightToLeft: false
 
-    onAboutToShow: desktop.readBarFigure()
+    onAboutToShow: desktop.readBarFigures()
 
     component Limit: RowLayout {
         id: limit
@@ -100,21 +100,46 @@ FitPopup {
             checked: desktop.onBar
             onToggled: desktop.setOnBar(checked)
         }
-        Repeater {
-            model: [
-                { id: "cpu", name: qsTr("Show CPU load") },
-                { id: "temperature", name: qsTr("Show CPU temperature") },
-                { id: "memory", name: qsTr("Show memory in use") },
-                { id: "power", name: qsTr("Show system watts") }
-            ]
-            delegate: RadioButton {
-                required property var modelData
-                objectName: "bar-" + modelData.id
-                enabled: desktop.barInstalled
-                text: modelData.name
-                checked: desktop.barFigure === modelData.id
-                onClicked: desktop.setBarFigure(modelData.id)
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 12
+            rowSpacing: 0
+            Repeater {
+                model: [
+                    { id: "cpu", name: qsTr("CPU load") },
+                    { id: "temperature", name: qsTr("CPU temperature") },
+                    { id: "gpu", name: qsTr("GPU load") },
+                    { id: "memory", name: qsTr("Memory in use") },
+                    { id: "power", name: qsTr("System watts") },
+                    { id: "netDown", name: qsTr("Download") },
+                    { id: "netUp", name: qsTr("Upload") },
+                    { id: "diskRead", name: qsTr("SSD read") },
+                    { id: "diskWrite", name: qsTr("SSD write") }
+                ]
+                delegate: CheckBox {
+                    required property var modelData
+                    readonly property bool shown: desktop.barFigures.indexOf(modelData.id) >= 0
+                    objectName: "bar-" + modelData.id
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    // The last one stays, or there would be nothing on the bar.
+                    enabled: desktop.barInstalled && !(shown && desktop.barFigures.length === 1)
+                    text: modelData.name
+                    checked: shown
+                    onClicked: {
+                        desktop.showInBar(modelData.id, checked)
+                        checked = Qt.binding(() => shown)
+                    }
+                }
             }
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.55
+            font.pixelSize: 12
+            text: qsTr("Tick as many as you like. They appear in the order you tick them.")
         }
         Button {
             Layout.alignment: Qt.AlignRight

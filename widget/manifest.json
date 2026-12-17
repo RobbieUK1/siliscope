@@ -2,21 +2,21 @@
   "schemaVersion": 1,
   "id": "robbie.siliscope",
   "name": "Siliscope",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "robbie",
   "license": "MIT",
-  "description": "CPU load or temperature, memory in use or system watts in the bar; click for a ten-minute graph",
+  "description": "CPU, GPU, temperature, memory, watts, network and SSD figures in the bar, in any combination; click for a ten-minute graph",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Siliscope",
-    "description": "One live figure from this Apple Silicon machine",
+    "description": "Live figures from this Apple Silicon machine",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": { "show": "cpu", "unit": "C" },
     "schema": [
-      { "key": "show", "type": "enum", "label": "Figure to show", "options": ["cpu", "temperature", "memory", "power"], "defaultValue": "cpu" },
+      { "key": "show", "type": "string", "label": "Figures, separated by commas: cpu, temperature, gpu, memory, power, netDown, netUp, diskRead, diskWrite", "defaultValue": "cpu" },
       { "key": "unit", "type": "enum", "label": "Temperature unit", "options": ["C", "F"], "defaultValue": "C" }
     ]
   }

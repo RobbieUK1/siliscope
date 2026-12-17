@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 namespace {
@@ -27,6 +28,19 @@ QJsonObject find(const QJsonValue &value, const QString &id) {
     return {};
 }
 
+// The widget's setting: figures separated by commas, as widget/Figures.js
+// reads it.
+QStringList figuresIn(const QString &setting) {
+    static const QStringList known{"cpu", "temperature", "gpu", "memory", "power",
+                                   "netDown", "netUp", "diskRead", "diskWrite"};
+    static const QRegularExpression separator("[\\s,]+");
+    QStringList found;
+    for (const QString &name : setting.split(separator, Qt::SkipEmptyParts))
+        if (known.contains(name) && !found.contains(name))
+            found << name;
+    return found;
+}
+
 } // namespace
 
 Desktop::Desktop(const QString &config, Run run, QObject *parent)
@@ -37,34 +51,44 @@ Desktop::Desktop(const QString &config, Run run, QObject *parent)
         m_run = [](const QString &program, const QStringList &arguments) {
             QProcess::startDetached(program, arguments);
         };
-    readBarFigure();
+    m_save.setSingleShot(true);
+    m_save.setInterval(300);
+    connect(&m_save, &QTimer::timeout, this,
+            [this] { m_run("omarchy", {"bar", "set", Widget, "show", m_figures.join(',')}); });
+    readBarFigures();
 }
 
 bool Desktop::barInstalled() const {
     return QFile::exists(m_config + "/omarchy/plugins/" + Widget + "/manifest.json");
 }
 
-void Desktop::readBarFigure() {
+void Desktop::readBarFigures() {
+    if (m_save.isActive())
+        return;
     QFile file(m_config + "/omarchy/shell.json");
     if (!file.open(QIODevice::ReadOnly))
         return;
     const QJsonObject bar = QJsonDocument::fromJson(file.readAll()).object().value("bar").toObject();
     const QJsonObject entry = find(bar.value("layout"), Widget);
-    const QString figure = entry.value("show").toString("cpu");
-    if (figure != m_figure || m_onBar == entry.isEmpty()) {
-        m_figure = figure;
+    QStringList figures = figuresIn(entry.value("show").toString());
+    if (figures.isEmpty())
+        figures << "cpu";
+    if (figures != m_figures || m_onBar == entry.isEmpty()) {
+        m_figures = figures;
         m_onBar = !entry.isEmpty();
-        emit barFigureChanged();
+        emit barFiguresChanged();
     }
 }
 
-void Desktop::setBarFigure(const QString &figure) {
-    static const QStringList figures{"cpu", "temperature", "memory", "power"};
-    if (!figures.contains(figure) || figure == m_figure)
+void Desktop::showInBar(const QString &figure, bool on) {
+    if (figuresIn(figure) != QStringList{figure} || on == m_figures.contains(figure) || (!on && m_figures.size() == 1))
         return;
-    m_figure = figure;
-    m_run("omarchy", {"bar", "set", Widget, "show", figure});
-    emit barFigureChanged();
+    if (on)
+        m_figures << figure;
+    else
+        m_figures.removeAll(figure);
+    m_save.start();
+    emit barFiguresChanged();
 }
 
 void Desktop::setOnBar(bool on) {
@@ -75,7 +99,7 @@ void Desktop::setOnBar(bool on) {
         m_run("omarchy", {"bar", "put", Widget, "--section", "right"});
     else
         m_run("omarchy", {"plugin", "disable", Widget});
-    emit barFigureChanged();
+    emit barFiguresChanged();
 }
 
 void Desktop::setBackground(bool on) {

@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -421,15 +422,24 @@ private slots:
         Desktop desktop(dir.path(), [&](const QString &program, const QStringList &arguments) {
             ran << (QStringList{program} + arguments);
         });
-        QCOMPARE(desktop.barFigure(), QString("memory"));
+        // A single figure, as versions before 0.8 saved it.
+        QCOMPARE(desktop.barFigures(), QStringList{"memory"});
         QVERIFY(ran.isEmpty());
-        desktop.setBarFigure("rm -rf");
-        desktop.setBarFigure("power");
-        QCOMPARE(ran.size(), 1);
-        QCOMPARE(ran[0], (QStringList{"omarchy", "bar", "set", "robbie.siliscope", "show", "power"}));
-
-        desktop.setBarFigure("temperature");
-        QCOMPARE(ran.last().last(), QString("temperature"));
+        desktop.showInBar("rm -rf", true);
+        desktop.showInBar("cpu,gpu", true);
+        desktop.showInBar("memory", false); // the last one stays
+        QCOMPARE(desktop.barFigures(), QStringList{"memory"});
+        // Ticks in quick succession are saved once, in the order made.
+        desktop.showInBar("netDown", true);
+        desktop.showInBar("gpu", true);
+        desktop.showInBar("memory", false);
+        QCOMPARE(desktop.barFigures(), (QStringList{"netDown", "gpu"}));
+        QTRY_COMPARE(ran.size(), 1);
+        QCOMPARE(ran[0], (QStringList{"omarchy", "bar", "set", "robbie.siliscope", "show", "netDown,gpu"}));
+        QVERIFY(put(dir.path(), "omarchy/shell.json",
+                    R"({"bar":{"layout":{"right":[{"id":"robbie.siliscope","show":"diskRead, bogus,cpu,cpu"}]}}})"));
+        desktop.readBarFigures();
+        QCOMPARE(desktop.barFigures(), (QStringList{"diskRead", "cpu"}));
 
         QVERIFY(desktop.onBar());
         desktop.setOnBar(false);
@@ -715,6 +725,46 @@ private slots:
             }
         }
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void widgetReadsItsFigures() {
+        // The widget itself needs the shell; what it works out does not.
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQml\nimport \"Figures.js\" as F\nQtObject { function run(code) { return JSON.stringify(eval(code)) } }",
+                          QUrl::fromLocalFile(QFINDTESTDATA("../widget/Figures.js")));
+        QScopedPointer<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        const auto run = [&](const QString &code) {
+            QVariant result;
+            QMetaObject::invokeMethod(object.data(), "run", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, code));
+            return result.toString();
+        };
+        QCOMPARE(run("F.chosen('temperature')"), QString(R"(["temperature"])"));
+        QCOMPARE(run("F.chosen('netUp, bogus,cpu,netUp')"), QString(R"(["netUp","cpu"])"));
+        QCOMPARE(run("F.chosen(undefined)"), QString(R"(["cpu"])"));
+        QCOMPARE(run("F.toggled(['cpu'], 'gpu')"), QString(R"(["cpu","gpu"])"));
+        QCOMPARE(run("F.toggled(['cpu', 'gpu'], 'cpu')"), QString(R"(["gpu"])"));
+        QCOMPARE(run("F.toggled(['cpu'], 'cpu')"), QString(R"(["cpu"])"));
+        QCOMPARE(run("F.rateUnit(0)"), QString(R"({"letter":"K","size":1024,"decimals":0})"));
+        QCOMPARE(run("F.rateUnit(1020 * 1024).letter"), QString(R"("M")"));
+        QCOMPARE(run("F.rateUnit(340 * 1048576)"), QString(R"({"letter":"M","size":1048576,"decimals":0})"));
+        // Container links are not among the named adapters.
+        const QString dev = "'Inter-|\\n face |\\n wlan0: 1000 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0\\ndocker0: 9 0 0 0 0 0 0 0 9 0'";
+        QCOMPARE(run("F.adapters(" + dev + ", ['wlan0'])"), QString(R"({"wlan0":[1000,500]})"));
+        // An adapter that has just come, and one whose count started again.
+        QCOMPARE(run("F.moved({a: [10, 10], b: [50, 50]}, {a: [30, 15], b: [0, 60], c: [99, 99]})"), QString("[20,15]"));
+        QCOMPARE(run("F.sectors(' 10 0 4 0 5 0 6 0 0 1 0\\n')"), QString("[2048,3072]"));
+        // The app and the widget offer the same figures.
+        QStringList offered;
+        const auto names = QJsonDocument::fromJson(run("F.all").toUtf8()).array();
+        QTemporaryDir dir;
+        Desktop desktop(dir.path(), [](const QString &, const QStringList &) {});
+        for (const QJsonValue &name : names) {
+            desktop.showInBar(name.toString(), true);
+            offered << name.toString();
+        }
+        QCOMPARE(desktop.barFigures(), offered);
     }
 
     void gpuCoresLightUpInProportion() {
