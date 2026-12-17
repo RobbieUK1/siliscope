@@ -18,5 +18,6 @@
   "graph.ago": "−10 min",
   "graph.now": "Nu",
   "graph.pin": "Fastgør: hold åben over andre vinduer",
-  "graph.unpin": "Frigør: luk ved klik udenfor"
+  "graph.unpin": "Frigør: luk ved klik udenfor",
+  "app.missing": "Appen er ikke installeret. Hent den på github.com/RobbieUK1/siliscope"
 }

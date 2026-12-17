@@ -7,7 +7,7 @@
   "license": "MIT",
   "description": "CPU, GPU, temperature, memory, watts, network and SSD figures in the bar, in any combination; click for a ten-minute graph",
   "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "entryPoints": { "barWidget": "widget/BarWidget.qml" },
   "barWidget": {
     "displayName": "Siliscope",
     "description": "Live figures from this Apple Silicon machine",

@@ -29,6 +29,16 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 
 The CPU, memory, GPU and SSD panels also list their hardware: core types and caches, GPU cores, drive model and file system. Memory type and bandwidth are Apple's published figures for the chip, as the machine does not report them.
 
+## The bar widget on its own
+
+The widget reads its figures itself, so it also works without the app:
+
+```bash
+omarchy plugin add https://github.com/RobbieUK1/siliscope --enable
+```
+
+Use either this or `bin/install-widget`, not both. Update it with `omarchy plugin update robbie.siliscope`. "Open Siliscope" and "Settings" in its menu need the app, installed as above.
+
 ## Arranging it
 
 Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse wheel) makes everything bigger or smaller. Both are remembered in `~/.config/siliscope/siliscope.conf`.
@@ -74,3 +84,22 @@ Everything is read from `/proc` and `/sys` without root. The sensors are those o
 - GPU use per process is shown only for your own processes, is approximate and tends to read low.
 - GPU watts and Neural Engine activity are unverified.
 - Tested on a MacBook Pro 16" (M1 Max). Other Apple Silicon machines should work, with any figure they lack shown as —.
+
+## Requirements
+
+Linux on Apple Silicon with the Asahi-family drivers. The app needs Qt 6 (the packages in the install commands) and uses `iw`, if present, for the Wi-Fi name and link speed. The widget needs only Omarchy with its shell plugins (tested on 4.6.1-1). Neither makes network connections or needs administrator rights to run.
+
+## Removing it
+
+```bash
+omarchy plugin remove robbie.siliscope                # the bar widget
+systemctl --user disable --now siliscope-watch.service # only if you turned on "Keep watching"
+rm -f ~/.config/systemd/user/siliscope-watch.service
+rm -f ~/.local/bin/siliscope ~/.local/share/applications/siliscope.desktop \
+  ~/.local/share/icons/hicolor/scalable/apps/siliscope.svg
+rm -rf ~/.local/share/licenses/siliscope ~/.config/siliscope   # the second is your settings
+```
+
+## License
+
+[MIT](LICENSE)

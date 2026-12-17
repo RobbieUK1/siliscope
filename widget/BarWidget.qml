@@ -115,16 +115,18 @@ BarWidget {
     histories = freshHistories
   }
 
-  function openApp() {
+  // The widget works without the app; then these say where to get it.
+  function withApp(command) {
     popupOpen = false
     graphOpen = false
-    root.bar.run("omarchy-launch-or-focus '^siliscope$' \"$HOME/.local/bin/siliscope\"")
+    var missing = strings.t("app.missing").replace(/'/g, "'\\''")
+    root.bar.run("PATH=\"$HOME/.local/bin:$PATH\"; if command -v siliscope >/dev/null; then " + command
+      + "; else omarchy-notification-send Siliscope '" + missing + "'; fi")
   }
+  function openApp() { withApp("omarchy-launch-or-focus '^siliscope$' siliscope") }
   // A running Siliscope is asked to show its settings, then brought forward.
   function openSettings() {
-    popupOpen = false
-    graphOpen = false
-    root.bar.run("\"$HOME/.local/bin/siliscope\" --ask-settings; omarchy-launch-or-focus '^siliscope$' \"$HOME/.local/bin/siliscope --settings\"")
+    withApp("siliscope --ask-settings; omarchy-launch-or-focus '^siliscope$' 'siliscope --settings'")
   }
   // The shell saves the choice and hands it back as this widget's setting.
   function toggle(figure) {
