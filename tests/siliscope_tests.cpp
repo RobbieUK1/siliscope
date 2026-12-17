@@ -172,6 +172,19 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 }
 
 // A made-up M1-like machine with two clusters, a GPU and one busy process.
+// Keeps the desktop entry of the machine running the tests out of reach.
+struct DataFolders {
+    const QByteArray home = qgetenv("XDG_DATA_HOME"), everyone = qgetenv("XDG_DATA_DIRS");
+    explicit DataFolders(const QString &root) {
+        qputenv("XDG_DATA_HOME", root.toUtf8() + "/home");
+        qputenv("XDG_DATA_DIRS", root.toUtf8() + "/usr");
+    }
+    ~DataFolders() {
+        home.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", home);
+        everyone.isNull() ? qunsetenv("XDG_DATA_DIRS") : qputenv("XDG_DATA_DIRS", everyone);
+    }
+};
+
 bool put(const QString &root, const QString &path, const QByteArray &contents) {
     return QDir().mkpath(QFileInfo(root + '/' + path).absolutePath()) && write(root + '/' + path, contents);
 }
@@ -460,6 +473,39 @@ private slots:
         QVERIFY(ran.last().last().contains("enable --now siliscope-watch.service"));
         desktop.setBackground(false);
         QCOMPARE(ran.last(), (QStringList{"systemctl", "--user", "disable", "--now", "siliscope-watch.service"}));
+    }
+
+    void iconGoesIntoTheUsersDesktopEntry() {
+        QTemporaryDir dir;
+        const DataFolders folders(dir.path());
+        const auto read = [&](const QString &path) {
+            QFile file(dir.filePath(path));
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const QString own = "home/applications/siliscope.desktop";
+        Desktop desktop(dir.path(), [](const QString &, const QStringList &) {});
+        // Run from build/, with nothing installed.
+        desktop.setIcon("siliscope-3d");
+        QVERIFY(!QFile::exists(dir.filePath(own)));
+
+        const QByteArray entry = "[Desktop Entry]\nName=Siliscope\nIcon=siliscope\nTerminal=false\n";
+        QVERIFY(put(dir.path(), "usr/applications/siliscope.desktop", entry));
+        desktop.setIcon("siliscope");
+        QVERIFY(!QFile::exists(dir.filePath(own)));
+        desktop.setIcon("siliscope-light");
+        QCOMPARE(read(own), QByteArray(entry).replace("Icon=siliscope", "Icon=siliscope-light"));
+        QCOMPARE(read("usr/applications/siliscope.desktop"), entry);
+        desktop.setIcon("siliscope");
+        QCOMPARE(read(own), entry);
+
+        Prefs prefs(dir.filePath("siliscope.conf"));
+        QCOMPARE(prefs.icon(), QString("siliscope"));
+        prefs.setIcon("../../etc");
+        QCOMPARE(prefs.icon(), QString("siliscope"));
+        prefs.setIcon("siliscope-3d");
+        QCOMPARE(Prefs(dir.filePath("siliscope.conf")).icon(), QString("siliscope-3d"));
+        for (const QString &icon : Prefs::icons())
+            QVERIFY2(!QImage(":/icons/" + icon).isNull(), qPrintable(icon));
     }
 
     void backendSamplesOnItsOwnThread() {
@@ -819,6 +865,8 @@ private slots:
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
+        const DataFolders folders(dir.path());
+        QVERIFY(put(dir.path(), "home/applications/siliscope.desktop", "[Desktop Entry]\nIcon=siliscope\n"));
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
@@ -1014,6 +1062,19 @@ private slots:
         QVERIFY(gear);
         QTest::mouseClick(window, Qt::LeftButton, {}, gear->mapToScene(QPointF(gear->width() / 2, gear->height() / 2)).toPoint());
         QTRY_VERIFY(settings->property("opened").toBool());
+        // Clicking an icon saves it and puts it in the desktop entry.
+        window->resize(1280, 1300);
+        auto *light = item(panel->window()->contentItem(), "icon-siliscope-light");
+        QVERIFY(light);
+        QTRY_VERIFY(panel->mapRectToScene(panel->boundingRect()).contains(light->mapRectToScene(light->boundingRect()))
+                    && panel->height() > 900);
+        QTest::mouseClick(window, Qt::LeftButton, {}, light->mapToScene(QPointF(light->width() / 2, light->height() / 2)).toPoint());
+        QCOMPARE(prefs.icon(), QString("siliscope-light"));
+        QTRY_VERIFY(light->property("chosen").toBool());
+        QFile entry(dir.filePath("home/applications/siliscope.desktop"));
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        QVERIFY(entry.readAll().contains("Icon=siliscope-light\n"));
+        window->resize(1280, 900);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());
 

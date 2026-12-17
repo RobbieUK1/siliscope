@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.9.0
+## ⬇️ Install version 0.10.0
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
@@ -11,7 +11,18 @@ bin/install-widget   # optional: the Omarchy bar widget
 
 A live monitor for Apple Silicon machines running Linux, following the Omarchy theme and language (English and Danish so far). Siliscope installs into `~/.local`; open it from the app launcher.
 
-![Siliscope](screenshot.png)
+![Siliscope](gallery/overview.png)
+
+![The bar widget and its graph](preview.png)
+
+<details>
+<summary>More pictures</summary>
+
+![Processes, network, SSD and power](gallery/processes-power.png)
+![Warnings and shortcuts](gallery/warnings-shortcuts.png)
+![Themes and languages](gallery/themes-languages.png)
+
+</details>
 
 ## What it shows
 
@@ -42,6 +53,8 @@ Use either this or `bin/install-widget`, not both. Update it with `omarchy plugi
 ## Arranging it
 
 Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse wheel) makes everything bigger or smaller. Both are remembered in `~/.config/siliscope/siliscope.conf`.
+
+Settings (`,`) offers three app icons for the launcher and the dock: dark, light and 3D.
 
 ## Warnings, history and the bar
 
@@ -96,7 +109,8 @@ omarchy plugin remove robbie.siliscope                # the bar widget
 systemctl --user disable --now siliscope-watch.service # only if you turned on "Keep watching"
 rm -f ~/.config/systemd/user/siliscope-watch.service
 rm -f ~/.local/bin/siliscope ~/.local/share/applications/siliscope.desktop \
-  ~/.local/share/icons/hicolor/scalable/apps/siliscope.svg
+  ~/.local/share/icons/hicolor/scalable/apps/siliscope{,-light}.svg \
+  ~/.local/share/icons/hicolor/512x512/apps/siliscope-3d.png
 rm -rf ~/.local/share/licenses/siliscope ~/.config/siliscope   # the second is your settings
 ```
 

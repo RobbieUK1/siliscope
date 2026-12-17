@@ -1,5 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#1b1d23"/>
-  <rect x="12" y="12" width="40" height="40" rx="6" fill="none" stroke="#FFD60A" stroke-width="3"/>
-  <path d="M16 36h8l5-14 7 22 5-12h7" fill="none" stroke="#FFD60A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E2028"/>
+      <stop offset="100%" stop-color="#0E1015"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#FFD60A" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.4"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#FFD60A" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#FFD60A" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FFD60A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE44D"/>
+      <stop offset="52%" stop-color="#FFD60A"/>
+      <stop offset="100%" stop-color="#D49B00"/>
+    </linearGradient>
+    <linearGradient id="pinGold" gradientUnits="userSpaceOnUse" x1="78" y1="78" x2="434" y2="434">
+      <stop offset="0%" stop-color="#F2CA4A" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#B88812" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="dieFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171922"/>
+      <stop offset="100%" stop-color="#101218"/>
+    </linearGradient>
+    <filter id="pulseGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Base Obsidian Tile -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#ambient)"/>
+  <rect x="18" y="18" width="476" height="476" rx="106" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- Chip Contact Pins (4 per side) -->
+  <g stroke="url(#pinGold)" stroke-width="10" stroke-linecap="round">
+    <!-- Top pins -->
+    <line x1="176" y1="78" x2="176" y2="108"/>
+    <line x1="229" y1="78" x2="229" y2="108"/>
+    <line x1="283" y1="78" x2="283" y2="108"/>
+    <line x1="336" y1="78" x2="336" y2="108"/>
+    <!-- Bottom pins -->
+    <line x1="176" y1="404" x2="176" y2="434"/>
+    <line x1="229" y1="404" x2="229" y2="434"/>
+    <line x1="283" y1="404" x2="283" y2="434"/>
+    <line x1="336" y1="404" x2="336" y2="434"/>
+    <!-- Left pins -->
+    <line x1="78" y1="176" x2="108" y2="176"/>
+    <line x1="78" y1="229" x2="108" y2="229"/>
+    <line x1="78" y1="283" x2="108" y2="283"/>
+    <line x1="78" y1="336" x2="108" y2="336"/>
+    <!-- Right pins -->
+    <line x1="404" y1="176" x2="434" y2="176"/>
+    <line x1="404" y1="229" x2="434" y2="229"/>
+    <line x1="404" y1="283" x2="434" y2="283"/>
+    <line x1="404" y1="336" x2="434" y2="336"/>
+  </g>
+
+  <!-- Silicon Die Substrate & Scope Graticule -->
+  <rect x="114" y="114" width="284" height="284" rx="34" fill="url(#dieFill)"/>
+  <g stroke="#FFD60A" stroke-opacity="0.10" stroke-width="2">
+    <line x1="132" y1="185" x2="380" y2="185"/>
+    <line x1="132" y1="256" x2="380" y2="256" stroke-opacity="0.16" stroke-dasharray="6 8"/>
+    <line x1="132" y1="327" x2="380" y2="327"/>
+    <line x1="185" y1="132" x2="185" y2="380"/>
+    <line x1="256" y1="132" x2="256" y2="380"/>
+    <line x1="327" y1="132" x2="327" y2="380"/>
+  </g>
+
+  <!-- Secondary GPU Magenta Ghost Trace -->
+  <path d="M 134 298 L 194 298 L 222 260 L 258 312 L 296 274 L 332 298 L 378 298"
+        fill="none" stroke="#C678DD" stroke-opacity="0.45" stroke-width="6"
+        stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Chip Package Gold Frame -->
+  <rect x="114" y="114" width="284" height="284" rx="34" fill="none" stroke="url(#gold)" stroke-width="18"/>
+
+  <!-- Primary Oscilloscope Pulse -->
+  <path d="M 134 272 L 184 272 L 220 166 L 270 342 L 314 234 L 340 272 L 378 272"
+        fill="none" stroke="url(#gold)" stroke-width="20"
+        stroke-linejoin="round" stroke-linecap="round" filter="url(#pulseGlow)"/>
+
+  <!-- Subtle specular peak highlight -->
+  <circle cx="220" cy="166" r="5" fill="#FFF7CC" opacity="0.85"/>
 </svg>

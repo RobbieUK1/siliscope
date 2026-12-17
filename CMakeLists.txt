@@ -36,5 +36,6 @@ set_tests_properties(siliscope_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offs
 include(GNUInstallDirs)
 install(TARGETS siliscope RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/siliscope.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES share/siliscope.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES share/siliscope.svg share/siliscope-light.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES share/siliscope-3d.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/siliscope)

@@ -7,7 +7,7 @@
 #include <functional>
 
 // What Siliscope changes outside itself, only when the user asks: the
-// background watcher's service and the bar widget's setting.
+// background watcher's service, the bar widget's setting and the app's icon.
 class Desktop : public QObject {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "io.github.RobbieUK1.siliscope")
@@ -41,6 +41,8 @@ public:
     // Puts a figure at the end, or takes it away; the last one stays.
     Q_INVOKABLE void showInBar(const QString &figure, bool on);
     Q_INVOKABLE void setBackground(bool on);
+    // The icon in the launcher and dock, by the name it is installed under.
+    Q_INVOKABLE void setIcon(const QString &icon);
 
 public slots:
     Q_SCRIPTABLE void showSettings() { emit settingsWanted(); }

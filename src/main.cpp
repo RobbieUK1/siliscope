@@ -48,13 +48,11 @@ int main(int argc, char *argv[]) {
     }
     QGuiApplication app(argc, argv);
     app.setApplicationName("siliscope");
-    app.setApplicationVersion("0.9.0");
+    app.setApplicationVersion("0.10.0");
 
     // Matches the window to siliscope.desktop, so the compositor (Wayland app_id)
-    // and the launcher pick up the installed icon. The compiled-in copy covers
-    // a run from build/, and needs qt6-svg's icon engine.
+    // and the launcher pick up the installed icon.
     app.setDesktopFileName("siliscope");
-    app.setWindowIcon(QIcon::fromTheme("siliscope", QIcon(":/siliscope.svg")));
 
     QQuickStyle::setStyle("Material");
 
@@ -67,6 +65,12 @@ int main(int argc, char *argv[]) {
     Prefs prefs;
     Backend backend;
     Desktop desktop;
+    // Installing a new version puts the default icon back in the desktop entry.
+    // With nothing chosen the entry is right as it is, and is left alone.
+    if (prefs.icon() != Prefs::icons().first())
+        desktop.setIcon(prefs.icon());
+    else
+        app.setWindowIcon(QIcon::fromTheme("siliscope", QIcon(":/icons/siliscope")));
     Alerts alerts(&prefs);
     // With the background watcher on, it speaks for both of us.
     QObject::connect(&backend, &Backend::dataChanged, &alerts, [&] {

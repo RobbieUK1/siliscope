@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-// The warnings and the bar widget. Every change takes effect at once.
+// The warnings, the bar widget and the app's icon. Every change takes effect at once.
 FitPopup {
     id: popup
     objectName: "settings"
@@ -150,6 +150,65 @@ FitPopup {
             opacity: 0.55
             font.pixelSize: 12
             text: qsTr("Tick as many as you like. They appear in the order you tick them.")
+        }
+
+        Label { text: qsTr("App icon"); font.bold: true; Layout.topMargin: 8 }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Repeater {
+                model: [
+                    { id: "siliscope", name: qsTr("Dark") },
+                    { id: "siliscope-light", name: qsTr("Light") },
+                    { id: "siliscope-3d", name: qsTr("3D") }
+                ]
+                delegate: AbstractButton {
+                    id: choice
+                    required property var modelData
+                    readonly property bool chosen: prefs.icon === modelData.id
+                    objectName: "icon-" + modelData.id
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    padding: 8
+                    text: modelData.name
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: text
+                    Accessible.checked: chosen
+                    onClicked: {
+                        prefs.icon = modelData.id
+                        desktop.setIcon(modelData.id)
+                    }
+                    background: Rectangle {
+                        radius: theme.radius
+                        color: choice.hovered || choice.visualFocus ? Qt.alpha(theme.accent, 0.12) : "transparent"
+                        border.width: choice.chosen ? 2 : 1
+                        border.color: choice.chosen ? theme.accent : Qt.alpha(theme.foreground, 0.2)
+                    }
+                    contentItem: ColumnLayout {
+                        spacing: 4
+                        Image {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 64
+                            Layout.preferredHeight: 64
+                            source: "qrc:/icons/" + choice.modelData.id
+                            sourceSize: Qt.size(192, 192)
+                            mipmap: true
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: choice.text
+                            font.bold: choice.chosen
+                        }
+                    }
+                }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.55
+            font.pixelSize: 12
+            text: qsTr("Used in the app launcher and the dock.")
         }
         Button {
             Layout.alignment: Qt.AlignRight

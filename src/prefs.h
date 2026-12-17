@@ -12,6 +12,7 @@ class Prefs : public QObject {
     Q_PROPERTY(double zoom READ zoom NOTIFY zoomChanged)
     Q_PROPERTY(bool warnings READ warnings WRITE setWarnings NOTIFY settingsChanged)
     Q_PROPERTY(bool background READ background WRITE setBackground NOTIFY settingsChanged)
+    Q_PROPERTY(QString icon READ icon WRITE setIcon NOTIFY settingsChanged)
     Q_PROPERTY(int pressureLimit READ pressureLimit WRITE setPressureLimit NOTIFY settingsChanged)
     Q_PROPERTY(int temperatureLimit READ temperatureLimit WRITE setTemperatureLimit NOTIFY settingsChanged)
     Q_PROPERTY(int diskLimit READ diskLimit WRITE setDiskLimit NOTIFY settingsChanged)
@@ -21,6 +22,8 @@ public:
     explicit Prefs(const QString &path = {}, QObject *parent = nullptr);
 
     static QStringList panels();
+    // The names the icons are installed under; the first is the default.
+    static QStringList icons();
 
     QStringList order() const { return m_order; }
     double zoom() const { return m_percent / 100.0; }
@@ -36,6 +39,8 @@ public:
     void setPressureLimit(int limit) { store("pressureLimit", limit); }
     void setTemperatureLimit(int limit) { store("temperatureLimit", limit); }
     void setDiskLimit(int limit) { store("diskLimit", limit); }
+    QString icon() const;
+    void setIcon(const QString &icon);
     // Takes in what another copy of Siliscope has saved.
     void sync() { m_settings.sync(); }
 

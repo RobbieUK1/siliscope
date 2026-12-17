@@ -13,7 +13,9 @@
         <file alias="GpuCores.qml">GpuCores.qml</file>
         <file alias="Graph.qml">Graph.qml</file>
         <file alias="ProcessRow.qml">ProcessRow.qml</file>
-        <file alias="siliscope.svg">../share/siliscope.svg</file>
+        <file alias="icons/siliscope">../share/siliscope.svg</file>
+        <file alias="icons/siliscope-light">../share/siliscope-light.svg</file>
+        <file alias="icons/siliscope-3d">../share/siliscope-3d.png</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
     </qresource>

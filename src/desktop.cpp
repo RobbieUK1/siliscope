@@ -5,11 +5,14 @@
 #include <QDBusMessage>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 namespace {
@@ -141,5 +144,29 @@ void Desktop::setBackground(bool on) {
         m_run("sh", {"-c", "systemctl --user daemon-reload && systemctl --user enable --now " + unit});
     } else {
         m_run("systemctl", {"--user", "disable", "--now", unit});
+    }
+}
+
+void Desktop::setIcon(const QString &icon) {
+    QGuiApplication::setWindowIcon(QIcon::fromTheme(icon, QIcon(":/icons/" + icon)));
+
+    // The launcher and the dock take the icon from the desktop entry. One
+    // installed for everyone is left alone: the user's own copy goes before it.
+    const QString name = "siliscope.desktop";
+    QFile installed(QStandardPaths::locate(QStandardPaths::ApplicationsLocation, name));
+    if (installed.fileName().isEmpty() || !installed.open(QIODevice::ReadOnly))
+        return;
+    const QString before = QString::fromUtf8(installed.readAll());
+    installed.close();
+    static const QRegularExpression line("^Icon=.*$", QRegularExpression::MultilineOption);
+    const QString after = QString(before).replace(line, "Icon=" + icon);
+    if (after == before)
+        return;
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+    QDir().mkpath(folder);
+    QSaveFile own(folder + '/' + name);
+    if (own.open(QIODevice::WriteOnly)) {
+        own.write(after.toUtf8());
+        own.commit();
     }
 }

@@ -25,6 +25,23 @@ QStringList Prefs::panels() {
     return {"cpu", "memory", "gpu", "power", "swap", "heat", "processes", "ssd", "network"};
 }
 
+QStringList Prefs::icons() {
+    return {"siliscope", "siliscope-light", "siliscope-3d"};
+}
+
+QString Prefs::icon() const {
+    const QString saved = m_settings.value("icon").toString();
+    return icons().contains(saved) ? saved : icons().first();
+}
+
+void Prefs::setIcon(const QString &icon) {
+    if (icon == this->icon() || !icons().contains(icon))
+        return;
+    m_settings.setValue("icon", icon);
+    m_settings.sync();
+    emit settingsChanged();
+}
+
 void Prefs::move(const QString &panel, int to) {
     const int from = m_order.indexOf(panel);
     to = std::clamp<int>(to, 0, m_order.size() - 1);
