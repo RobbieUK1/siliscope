@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
     }
     QGuiApplication app(argc, argv);
     app.setApplicationName("siliscope");
-    app.setApplicationVersion("0.11.0");
+    app.setApplicationVersion("0.11.1");
 
     // Matches the window to siliscope.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon.

@@ -85,9 +85,10 @@ BarWidget {
     if (figures.length > 1) { tags.cpu = "CPU"; tags.gpu = "GPU"; tags.memory = "RAM" }
     return tags[figure] || ""
   }
-  // The widest a figure usually gets, kept free so the bar holds still.
+  // The widest a figure usually gets, kept free so the bar holds still. Rates
+  // vary too much for that; their group holds its width for a while instead.
   function widest(figure) {
-    if (Figures.isRate(figure)) return "888M"
+    if (Figures.isRate(figure)) return ""
     return figures.length < 2 ? "" : (figure === "power" ? Commons.I18n.formatNumber(8.8, 1) : "88") + unitOf(figure)
   }
   function tooltip() {
@@ -311,7 +312,7 @@ BarWidget {
     anchors.verticalCenterOffset: root.vertical ? 0
       : (metrics.descent - metrics.ascent + metrics.tightBoundingRect("0").height) / 2
     columns: root.vertical ? 1 : Math.max(1, root.groups.length)
-    columnSpacing: Style.space(10)
+    columnSpacing: Style.space(6)
     rowSpacing: Style.space(6)
     horizontalItemAlignment: Grid.AlignHCenter
     scale: button.pressScale
@@ -322,18 +323,26 @@ BarWidget {
         id: group
         required property var modelData
         readonly property bool paired: modelData.length > 1
-        // A pair keeps its spare room after both, not between them.
-        width: paired && !root.vertical ? Math.max(parts.implicitWidth, spare.advanceWidth) : parts.implicitWidth
+        // Rates widen the group at once, but it narrows only two readings later, so
+        // the bar neither jumps about nor keeps room for speeds long past.
+        readonly property bool holds: Figures.isRate(modelData[0]) && !root.vertical
+        readonly property real needed: parts.implicitWidth
+        property real held: 0
+        width: holds ? Math.max(needed, held) : needed
+        onNeededChanged: {
+          if (needed >= held) { held = needed; narrow.restart() }
+          else if (!narrow.running) narrow.start()
+        }
         height: parts.implicitHeight
-        TextMetrics {
-          id: spare
-          font: metrics.font
-          text: "↓ 88K ↑ 88K"
+        Timer {
+          id: narrow
+          interval: 6000
+          onTriggered: group.held = group.needed
         }
         Grid {
           id: parts
           columns: root.vertical ? 1 : group.modelData.length
-          columnSpacing: Style.space(6)
+          columnSpacing: Style.space(4)
           horizontalItemAlignment: Grid.AlignHCenter
           Repeater {
             model: group.modelData
@@ -341,7 +350,7 @@ BarWidget {
               id: cell
               required property string modelData
               columns: root.vertical ? 1 : 2
-              columnSpacing: Style.space(group.paired ? 2 : 4)
+              columnSpacing: Style.space(group.paired ? 1 : 2)
               horizontalItemAlignment: root.vertical ? Grid.AlignHCenter : Grid.AlignLeft
               BarText {
                 visible: text !== ""
