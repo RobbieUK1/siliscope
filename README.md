@@ -1,6 +1,6 @@
 # Siliscope
 
-## ⬇️ Install version 0.10.1
+## ⬇️ Install version 0.11.0
 
 ```bash
 sudo pacman -S --needed base-devel cmake git qt6-base qt6-declarative qt6-svg qt6-wayland
@@ -38,7 +38,7 @@ A live monitor for Apple Silicon machines running Linux, following the Omarchy t
 | Network | Download and upload, Wi-Fi name, signal and link speed, totals since start-up |
 | SSD | Read and write speed, operations, busy time, temperature, space on the Linux volume. Wear and health need administrator rights and are not shown |
 
-The CPU, memory, GPU and SSD panels also list their hardware: core types and caches, GPU cores, drive model and file system. Memory type and bandwidth are Apple's published figures for the chip, as the machine does not report them.
+The CPU, memory, GPU and SSD panels also list their hardware, folded away until you click "Hardware" (or press `D` for all of them): core types and caches, GPU cores, drive model and file system. Memory type and bandwidth are Apple's published figures for the chip, as the machine does not report them.
 
 ## The bar widget on its own
 
@@ -52,7 +52,7 @@ Use either this or `bin/install-widget`, not both. Update it with `omarchy plugi
 
 ## Arranging it
 
-Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse wheel) makes everything bigger or smaller. Both are remembered in `~/.config/siliscope/siliscope.conf`.
+The panels pack into as many columns as the window has room for, and their graphs grow into any height left over. Drag a panel by its title to move it. `Ctrl` with `+` or `−` (or the mouse wheel) makes everything bigger or smaller. All of it is remembered in `~/.config/siliscope/siliscope.conf`.
 
 Settings (`,`) offers three app icons for the launcher and the dock: dark, light and 3D.
 
@@ -73,6 +73,7 @@ The bar along the bottom has buttons for pause, graph range, export, settings an
 | Ctrl + / Ctrl − | Bigger or smaller |
 | Ctrl 0 | Normal size |
 | R | Restore the panel order |
+| D | Show or hide the hardware lists |
 | J / K, then Enter | Pick a process and show its details |
 | S, K (in the details) | Stop (ask it to quit) or kill (force it), then Enter to confirm |
 | C, M, G, V | Sort processes by CPU, RAM, GPU, GPU memory |

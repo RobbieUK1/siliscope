@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "robbie.siliscope",
   "name": "Siliscope",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "author": "robbie",
   "license": "MIT",
   "description": "CPU, GPU, temperature, memory, watts, network and SSD figures in the bar, in any combination; click for a ten-minute graph",

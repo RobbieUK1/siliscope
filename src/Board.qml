@@ -1,8 +1,8 @@
 import QtQuick
 
 // Lays the panels out in the user's order and lets one be dragged by its
-// title to another place. Positions are set here rather than by a GridLayout,
-// which objects while two items pass through the same cell.
+// title to another place. They are packed into columns of one width, each as
+// tall as it needs to be, so that a short panel leaves no hole beside a tall one.
 Item {
     id: board
     property var order: []
@@ -10,6 +10,18 @@ Item {
     property int gap: 12
     property bool mirrored: false
     property var dragged: null
+    // The height in view: when the panels need less, their graphs fill it.
+    property real room: 0
+    property int maximumStretch: 140
+    // Keeps every panel in its column, as while the user types in one.
+    property bool hold: false
+    // The first figures change every height, so the first seconds pack freely.
+    property bool settled: false
+    Timer {
+        running: true
+        interval: 3000
+        onTriggered: board.settled = true
+    }
 
     signal moved(string panel, int to)
 
@@ -20,53 +32,61 @@ Item {
         return null
     }
 
-    // The width is shared out in sixths, so that three panels or two halves
-    // both fill a row.
-    function sixths(item) {
-        return columns === 1 ? 6 : columns === 2 || item.half ? 3 : 2
+    // Each panel, in the user's order, goes under the shortest column so far.
+    function pack(items) {
+        const heights = Array(columns).fill(0)
+        const places = {}
+        for (const item of items) {
+            const at = heights.indexOf(Math.min(...heights))
+            places[item.key] = at
+            heights[at] += item.implicitHeight + gap
+        }
+        return places
     }
 
-    function arrange() {
-        const rows = []
-        let row = [], used = 0
-        for (const key of order) {
-            const item = panel(key)
-            if (!item)
-                continue
-            const span = sixths(item)
-            if (used + span > 6) {
-                rows.push(row)
-                row = []
-                used = 0
-            }
-            row.push({ item: item, span: span })
-            used += span
-        }
-        rows.push(row)
+    function tallest(items, places) {
+        const heights = Array(columns).fill(0)
+        for (const item of items)
+            heights[places[item.key]] += item.implicitHeight + gap
+        return Math.max(0, ...heights) - gap
+    }
 
-        const sixth = (width - gap * 5) / 6
-        let y = 0
-        for (const cells of rows) {
-            // The last panel of a short row takes up what is left of it,
-            // except a half panel, which stays half.
-            const taken = cells.reduce((sum, cell) => sum + cell.span, 0)
-            if (cells.length && !cells[cells.length - 1].item.half)
-                cells[cells.length - 1].span += 6 - taken
-            const height = Math.max(0, ...cells.map(cell => cell.item.implicitHeight))
-            let x = 0
-            for (const cell of cells) {
-                const w = sixth * cell.span + gap * (cell.span - 1)
-                cell.item.width = w
-                cell.item.height = height
-                if (cell.item !== dragged) {
-                    cell.item.x = mirrored ? width - x - w : x
-                    cell.item.y = y
-                }
-                x += w + gap
-            }
-            y += height + gap
+    // Which column each panel is in. Kept while panels grow and shrink with
+    // their figures, so that they don't hop about; packed afresh when the user
+    // rearranges them, or when that would save a good deal of scrolling.
+    property var places: ({})
+    property string packedFor: ""
+
+    function arrange() {
+        const items = order.map(key => panel(key)).filter(item => item)
+        const wanted = columns + ":" + order.join()
+        const fresh = pack(items)
+        const now = packedFor === wanted ? tallest(items, places) : Infinity
+        if (now === Infinity || !settled || (!hold && now > room && now > tallest(items, fresh) + 60)) {
+            places = fresh
+            packedFor = wanted
         }
-        implicitHeight = Math.max(0, y - gap)
+
+        const content = tallest(items, places)
+        const w = (width - gap * (columns - 1)) / columns
+        for (let column = 0; column < columns; ++column) {
+            const stack = items.filter(item => places[item.key] === column)
+            const used = stack.reduce((sum, item) => sum + item.implicitHeight + gap, -gap)
+            // What is left of the height in view makes the graphs taller.
+            const graphs = stack.filter(item => item.stretch).length
+            const extra = graphs ? Math.max(0, Math.min(maximumStretch, Math.floor((room - used) / graphs))) : 0
+            let y = 0
+            for (const item of stack) {
+                item.width = w
+                item.height = item.implicitHeight + (item.stretch ? extra : 0)
+                if (item !== dragged) {
+                    item.x = (mirrored ? columns - 1 - column : column) * (w + gap)
+                    item.y = y
+                }
+                y += item.height + gap
+            }
+        }
+        implicitHeight = Math.max(0, content)
     }
 
     // The panel under a point takes the dragged one's place. It has to be left
@@ -94,6 +114,8 @@ Item {
 
     onOrderChanged: Qt.callLater(arrange)
     onColumnsChanged: Qt.callLater(arrange)
+    onRoomChanged: Qt.callLater(arrange)
+    onHoldChanged: Qt.callLater(arrange)
     onWidthChanged: Qt.callLater(arrange)
     onMirroredChanged: Qt.callLater(arrange)
     Component.onCompleted: {

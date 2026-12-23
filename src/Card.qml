@@ -12,26 +12,28 @@ Rectangle {
     property alias headlineName: figure.objectName
     default property alias content: body.data
     property string key
-    // Half the board where there is room for two panels side by side.
-    property bool half: false
+    // Has a graph, which takes up any height the Board has to spare.
+    property bool stretch: false
     // The Board it sits on; untyped, as its drag functions are the Board's own.
     readonly property var board: parent
     readonly property bool dragging: !!board && board.dragged === card
 
     objectName: "panel-" + key
     z: dragging ? 1 : 0
-    implicitHeight: column.implicitHeight + 24
+    implicitHeight: column.implicitHeight + 20
     color: dragging ? theme.background : Qt.alpha(theme.foreground, 0.04)
     border.color: dragging ? theme.accent : Qt.alpha(theme.foreground, 0.14)
     radius: theme.radius
 
     ColumnLayout {
         id: column
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-        spacing: 8
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+        height: card.stretch ? card.height - 20 : implicitHeight
+        spacing: 6
 
         RowLayout {
             id: header
+            Layout.fillHeight: false
             spacing: 8
             Label {
                 id: heading
@@ -42,13 +44,14 @@ Rectangle {
             }
             Label {
                 id: figure
-                font.pixelSize: 24
+                font.pixelSize: 22
             }
         }
         ColumnLayout {
             id: body
             Layout.fillWidth: true
-            spacing: 6
+            Layout.fillHeight: card.stretch
+            spacing: 4
         }
     }
 
@@ -56,7 +59,7 @@ Rectangle {
         id: handle
         objectName: "handle"
         width: parent.width
-        height: header.height + 24
+        height: header.height + 16
         cursorShape: card.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         // The page must not take the drag over as a scroll.
         preventStealing: true

@@ -535,8 +535,12 @@ private slots:
             QCOMPARE(prefs.zoom(), 2.5);
             prefs.resetZoom();
             prefs.zoomOut();
+            prefs.toggleSpecs("ssd");
         }
         Prefs again(path);
+        QCOMPARE(again.openSpecs(), QStringList("ssd"));
+        again.toggleSpecs("ssd");
+        QVERIFY(again.openSpecs().isEmpty());
         QCOMPARE(again.order().first(), QString("gpu"));
         QCOMPARE(again.zoom(), 0.9);
         again.resetOrder();
@@ -962,15 +966,51 @@ private slots:
         QTest::keyClick(window, Qt::Key_R);
         QCOMPARE(prefs.order(), Prefs::panels());
 
-        // Processes and the SSD share the last row, half each.
-        window->resize(1280, 900);
-        auto *processes = item(window->contentItem(), "panel-processes");
-        auto *ssd = item(window->contentItem(), "panel-ssd");
+        // The panels fill columns of one width without overlapping, and the
+        // window's width decides how many columns there are.
         auto *board = item(window->contentItem(), "board");
-        QVERIFY(processes && ssd && board);
-        QTRY_COMPARE(processes->width(), (board->width() - 12) / 2);
-        QTRY_COMPARE(ssd->width(), processes->width());
-        QCOMPARE(ssd->y(), processes->y());
+        QVERIFY(board);
+        const auto packed = [&](int columns) {
+            QList<QRectF> placed;
+            QSet<int> lefts;
+            for (const QString &key : Prefs::panels()) {
+                auto *panel = item(board, "panel-" + key);
+                const QRectF at(panel->position(), panel->size());
+                if (qAbs(at.width() - (board->width() - 12 * (columns - 1)) / columns) > 0.5
+                    || at.height() < panel->implicitHeight() || at.right() > board->width() + 0.5)
+                    return false;
+                for (const QRectF &other : placed)
+                    if (at.intersects(other))
+                        return false;
+                placed << at;
+                lefts << qRound(at.x());
+            }
+            return lefts.size() == columns;
+        };
+        for (const auto &[width, columns] : {std::pair{420, 1}, {800, 2}, {1700, 4}, {1280, 3}}) {
+            window->resize(width, 900);
+            QTRY_VERIFY2(packed(columns), qPrintable(QString("%1 wide").arg(width)));
+        }
+        // With room to spare, the graphs grow into it.
+        window->resize(1700, 1400);
+        QTRY_VERIFY(cpu->height() > cpu->implicitHeight() + 20);
+        window->resize(1280, 900);
+        QTRY_VERIFY(packed(3));
+
+        // Right to left, the first panel starts on the right.
+        board->setProperty("mirrored", true);
+        QTRY_VERIFY(cpu->x() > board->width() / 2 && packed(3));
+        board->setProperty("mirrored", false);
+        QTRY_COMPARE(cpu->x(), 0.0);
+
+        // The hardware lists unfold one by one with a click, or all with D.
+        auto *driveSpecs = item(window->contentItem(), "specs-ssd");
+        QVERIFY(driveSpecs);
+        QTest::keyClick(window, Qt::Key_D);
+        QCOMPARE(prefs.openSpecs().size(), 4);
+        QTRY_VERIFY(packed(3));
+        QTest::keyClick(window, Qt::Key_D);
+        QVERIFY(prefs.openSpecs().isEmpty());
 
         auto *zoomed = item(window->contentItem(), "zoomed");
         QVERIFY(zoomed);

@@ -57,6 +57,22 @@ void Prefs::resetOrder() {
         setOrder(panels());
 }
 
+void Prefs::toggleSpecs(const QString &panel) {
+    QStringList open = openSpecs();
+    if (!open.removeOne(panel))
+        open << panel;
+    setOpenSpecs(open);
+}
+
+void Prefs::toggleAllSpecs() {
+    setOpenSpecs(openSpecs().isEmpty() ? QStringList{"cpu", "memory", "gpu", "ssd"} : QStringList());
+}
+
+void Prefs::setOpenSpecs(const QStringList &panels) {
+    m_settings.setValue("openSpecs", panels);
+    emit openSpecsChanged();
+}
+
 void Prefs::setOrder(const QStringList &order) {
     m_order = order;
     m_settings.setValue("order", m_order);

@@ -13,7 +13,8 @@ Rectangle {
     property int length: 120
 
     Layout.fillWidth: true
-    implicitHeight: 56
+    Layout.fillHeight: true
+    implicitHeight: 44
     color: Qt.alpha(theme.foreground, 0.04)
     radius: Math.min(3, theme.radius)
 
@@ -23,6 +24,7 @@ Rectangle {
 
     Canvas {
         id: canvas
+        onHeightChanged: requestPaint()
         // Painted at the zoomed size and shown scaled down, to stay sharp.
         width: parent.width * prefs.zoom
         height: parent.height * prefs.zoom

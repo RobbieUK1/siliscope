@@ -9,6 +9,7 @@
 class Prefs : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList order READ order NOTIFY orderChanged)
+    Q_PROPERTY(QStringList openSpecs READ openSpecs NOTIFY openSpecsChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY zoomChanged)
     Q_PROPERTY(bool warnings READ warnings WRITE setWarnings NOTIFY settingsChanged)
     Q_PROPERTY(bool background READ background WRITE setBackground NOTIFY settingsChanged)
@@ -26,6 +27,8 @@ public:
     static QStringList icons();
 
     QStringList order() const { return m_order; }
+    // The panels whose hardware list is unfolded.
+    QStringList openSpecs() const { return m_settings.value("openSpecs").toStringList(); }
     double zoom() const { return m_percent / 100.0; }
 
     bool warnings() const { return value("warnings", 1) != 0; }
@@ -46,12 +49,16 @@ public:
 
     Q_INVOKABLE void move(const QString &panel, int to);
     Q_INVOKABLE void resetOrder();
+    Q_INVOKABLE void toggleSpecs(const QString &panel);
+    // Folds every list away, or unfolds them all when none is open.
+    Q_INVOKABLE void toggleAllSpecs();
     Q_INVOKABLE void zoomIn() { setPercent(m_percent + 10); }
     Q_INVOKABLE void zoomOut() { setPercent(m_percent - 10); }
     Q_INVOKABLE void resetZoom() { setPercent(100); }
 
 signals:
     void orderChanged();
+    void openSpecsChanged();
     void zoomChanged();
     void settingsChanged();
 
@@ -59,6 +66,7 @@ private:
     int value(const char *key, int fallback) const { return m_settings.value(key, fallback).toInt(); }
     void store(const char *key, int number);
     void setPercent(int percent);
+    void setOpenSpecs(const QStringList &panels);
     void setOrder(const QStringList &order);
 
     QSettings m_settings;

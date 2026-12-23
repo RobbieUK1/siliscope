@@ -215,6 +215,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+-"; onActivated: prefs.zoomOut() }
     Shortcut { sequence: "Ctrl+0"; onActivated: prefs.resetZoom() }
     Shortcut { enabled: !win.typing; sequence: "R"; onActivated: prefs.resetOrder() }
+    Shortcut { enabled: !win.typing; sequence: "D"; onActivated: prefs.toggleAllSpecs() }
     Shortcut { enabled: !win.typing; sequence: "Down"; onActivated: page.scroll(80) }
     Shortcut { enabled: !win.typing; sequence: "Up"; onActivated: page.scroll(-80) }
 
@@ -275,13 +276,16 @@ ApplicationWindow {
                     x: 12
                     y: 12
                     width: page.width - 24
-                    columns: width >= 1100 ? 3 : width >= 700 ? 2 : 1
+                    columns: Math.max(1, Math.min(6, Math.floor((width + gap) / (330 + gap))))
+                    room: page.height - 24
+                    hold: win.typing
                     order: prefs.order
                     mirrored: win.rightToLeft
                     onMoved: (panel, to) => prefs.move(panel, to)
 
                     Card {
                         key: "cpu"
+                        stretch: true
                         title: qsTr("CPU")
                         headline: win.percent(win.cpu.load)
                         headlineName: "cpuLoad"
@@ -293,19 +297,27 @@ ApplicationWindow {
                                 required property int index
                                 readonly property var cluster: win.cpu.clusters[index] || ({ cores: [] })
                                 Layout.fillWidth: true
+                                Layout.fillHeight: false
                                 spacing: 3
 
                                 Stat {
                                     name: win.clusterName(cluster)
-                                    value: qsTr("%1 MHz").arg(win.number(cluster.mhz)) + "  ·  " + win.temperatures(cluster.temperature, cluster.peakTemperature)
+                                    value: qsTr("%1 MHz").arg(win.number(cluster.mhz))
                                 }
-                                CoreSquares {
-                                    objectName: "cpuCores" + index
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    columns: Math.max(1, Math.floor((width + spacing) / (cell + spacing)))
-                                    loads: cluster.cores
-                                    line: win.cpuColor
-                                    figures: true
+                                    Layout.fillHeight: false
+                                    spacing: 8
+                                    CoreSquares {
+                                        objectName: "cpuCores" + index
+                                        Layout.fillWidth: true
+                                        columns: Math.max(1, Math.floor((width + spacing) / (cell + spacing)))
+                                        cell: 26
+                                        loads: cluster.cores
+                                        line: win.cpuColor
+                                        figures: true
+                                    }
+                                    Label { text: win.temperatures(cluster.temperature, cluster.peakTemperature) }
                                 }
                             }
                         }
@@ -320,11 +332,12 @@ ApplicationWindow {
                             name: qsTr("Load average")
                             value: (win.cpu.loadAverage || []).map(v => win.number(v, 2)).join("  ")
                         }
-                        Specs { objectName: "cpuSpecs"; rows: win.cpuSpecs() }
+                        Specs { objectName: "cpuSpecs"; panel: "cpu"; rows: win.cpuSpecs() }
                     }
 
                     Card {
                         key: "memory"
+                        stretch: true
                         title: qsTr("Unified memory")
                         headline: win.percent(win.memory.percent)
                         headlineName: "memoryLoad"
@@ -350,11 +363,12 @@ ApplicationWindow {
                             name: qsTr("Memory pressure (10 s)")
                             value: win.memory.pressure < 0 ? "—" : win.number(win.memory.pressure, 1) + "%"
                         }
-                        Specs { rows: win.memorySpecs() }
+                        Specs { panel: "memory"; rows: win.memorySpecs() }
                     }
 
                     Card {
                         key: "gpu"
+                        stretch: true
                         title: qsTr("GPU")
                         headline: win.gpu.present === false ? "—" : win.percent(win.gpu.load)
                         headlineName: "gpuLoad"
@@ -400,11 +414,12 @@ ApplicationWindow {
                         Stat { name: qsTr("Most the GPU may hold"); value: win.bytes(win.gpu.limit) }
                         Stat { name: qsTr("Most one app may hold"); value: win.bytes(win.gpu.clientLimit) }
                         Stat { name: qsTr("Allocations refused"); value: win.number(win.gpu.refused) }
-                        Specs { rows: win.gpuSpecs() }
+                        Specs { panel: "gpu"; rows: win.gpuSpecs() }
                     }
 
                     Card {
                         key: "power"
+                        stretch: true
                         title: qsTr("Power")
                         headline: win.watts(win.power.system)
                         headlineName: "systemPower"
@@ -432,6 +447,7 @@ ApplicationWindow {
 
                     Card {
                         key: "swap"
+                        stretch: true
                         title: qsTr("Swap")
                         headline: win.percent(win.swap.percent)
                         headlineName: "swapLoad"
@@ -444,6 +460,7 @@ ApplicationWindow {
                                 required property int index
                                 readonly property var device: win.swap.devices[index] || ({})
                                 Layout.fillWidth: true
+                                Layout.fillHeight: false
                                 spacing: 3
                                 Stat {
                                     name: device.name || ""
@@ -504,7 +521,6 @@ ApplicationWindow {
 
                     Card {
                         key: "processes"
-                        half: true
                         title: qsTr("Busiest processes")
 
                         RowLayout {
@@ -515,6 +531,7 @@ ApplicationWindow {
                                 objectName: "search"
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 80
+                                implicitHeight: 40
                                 placeholderText: qsTr("Search by name")
                                 onTextChanged: backend.filter = text
                                 Keys.onEscapePressed: {
@@ -581,6 +598,7 @@ ApplicationWindow {
 
                     Card {
                         key: "network"
+                        stretch: true
                         title: qsTr("Network")
                         headline: win.network.present ? "↓ " + qsTr("%1/s").arg(win.bytes(win.network.down)) : "—"
                         headlineName: "download"
@@ -611,7 +629,7 @@ ApplicationWindow {
 
                     Card {
                         key: "ssd"
-                        half: true
+                        stretch: true
                         title: qsTr("SSD")
                         headline: win.disk.volumeSize ? win.percent(100 * win.disk.volumeUsed / win.disk.volumeSize) : "—"
                         headlineName: "diskUsed"
@@ -637,7 +655,7 @@ ApplicationWindow {
                         Stat { name: qsTr("Available"); value: win.bytes(win.disk.volumeFree) }
                         Stat { name: qsTr("Read since start-up"); value: win.bytes(win.disk.readTotal) }
                         Stat { name: qsTr("Written since start-up"); value: win.bytes(win.disk.writtenTotal) }
-                        Specs { rows: win.driveSpecs() }
+                        Specs { panel: "ssd"; rows: win.driveSpecs() }
                     }
                 }
             }
@@ -730,6 +748,7 @@ ApplicationWindow {
                     { keys: "Ctrl +  −", action: qsTr("Make everything bigger or smaller") },
                     { keys: "Ctrl 0", action: qsTr("Normal size") },
                     { keys: "R", action: qsTr("Restore the panel order") },
+                    { keys: "D", action: qsTr("Show or hide the hardware lists") },
                     { keys: "J  K", action: qsTr("Pick a process") },
                     { keys: "Enter", action: qsTr("Show the picked process") },
                     { keys: "S", action: qsTr("Stop the shown process") },
